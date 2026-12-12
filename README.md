@@ -1,15 +1,18 @@
 # quietloop
 
+**Stop paying your AI agent to re-run tests that already passed, and catch it when it "fixes" them by deleting them.**
+
 [![npm](https://img.shields.io/npm/v/quietloop)](https://www.npmjs.com/package/quietloop)
 [![CI](https://github.com/litsense-labs/quietloop/actions/workflows/ci.yml/badge.svg)](https://github.com/litsense-labs/quietloop/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-![Node.js 22+](https://img.shields.io/badge/node-%3E%3D22-brightgreen)
+![Linux, macOS and Windows](https://img.shields.io/badge/platform-linux%20%7C%20macos%20%7C%20windows-lightgrey)
 
-**Cheap, honest verification for AI coding agents.**
+quietloop is a command-line tool that runs your project's checks (tests, type-check, lint, build) for coding agents such as Claude Code, Codex, Cursor, Gemini CLI and Copilot. It works just as well at a terminal or in CI.
 
-quietloop runs your project's checks (type-check, lint, tests, build) as a small, deterministic workflow. It skips work that has already passed on identical inputs, reports only the lines that matter when something fails, detects changes that weaken your tests, and records a verifiable receipt of exactly what ran on exactly which code. There is no AI inside quietloop: it is plain code, so the same inputs always produce the same result.
-
-It works with any coding agent (Claude Code, Codex, Cursor, Gemini CLI, Copilot) and just as well for people at a terminal or in CI.
+- **Faster loops.** A check that already passed on identical inputs is skipped.
+- **Less noise.** A failure shows the lines that matter, not the whole log.
+- **No quiet cheating.** Deleted or skipped tests, weakened assertions and loosened settings are reported.
+- **Proof, not promises.** A receipt records exactly what ran on exactly which code.
 
 ```text
 GATES full @ tree 31bc7971 (my-app)
@@ -24,12 +27,14 @@ AssertionError: expected 200 to be 403
 RESULT: FAIL (integration)
 ```
 
+There is no AI inside quietloop. It is plain code, so the same inputs always produce the same result.
+
 ## Contents
 
+- [Quick start](#quick-start)
+- [Works with your stack](#works-with-your-stack)
 - [Why quietloop](#why-quietloop)
 - [Features](#features)
-- [Installation](#installation)
-- [Quick start](#quick-start)
 - [Configuration](#configuration)
 - [Running checks](#running-checks)
 - [How caching works](#how-caching-works)
@@ -43,8 +48,56 @@ RESULT: FAIL (integration)
 - [Security model](#security-model)
 - [Privacy and telemetry](#privacy-and-telemetry)
 - [Troubleshooting](#troubleshooting)
-- [Development](#development)
+- [Contributing and support](#contributing-and-support)
 - [License](#license)
+
+## Quick start
+
+You need **git** and **Node.js 22 or later**. Node runs quietloop itself; your project can be in any language.
+
+```bash
+npm install -g quietloop       # or run it without installing: npx quietloop
+cd your-repo
+quietloop init --yaml          # write quietloop.yml (Node, Python and .NET are detected)
+quietloop                      # run the quick checks
+quietloop full                 # run everything before you commit
+quietloop receipt              # print the evidence for your pull request
+```
+
+Then connect your agent:
+
+```bash
+quietloop init --agents        # any agent: adds a short rules block to AGENTS.md
+quietloop install-skill        # Claude Code: teaches it how to use quietloop
+quietloop hooks install        # Claude Code: runs the checks when a turn finishes
+```
+
+`init` also adds `.claude/state/` (cache, logs and run journal) to `.gitignore`. Review the generated `inputs` and `reviewTriggers` so they fit your repository.
+
+## Works with your stack
+
+| Project | Setup | Results read from |
+|---|---|---|
+| JavaScript and TypeScript | Detected by `quietloop init` | tsc, Vitest, Jest, Playwright reports |
+| Python | Detected by `quietloop init` (ruff, mypy, pytest) | pytest JUnit report |
+| .NET | Detected by `quietloop init` (`dotnet test`, `dotnet build`) | Test report and build errors |
+| Go, Rust, Java and others | Write a short `quietloop.yml` | Exit code, or JUnit XML with the `junit` adapter |
+
+For a project `init` does not detect, list the commands you already use:
+
+```yaml
+version: 1
+jobs:
+  vet:
+    run: [go, vet, ./...]
+  test:
+    run: [go, test, ./...]
+workflows:
+  quick: [[vet, test]]
+  full: [[vet, test]]
+```
+
+Run `quietloop validate` to check it. Repositories with more than one stack are supported.
 
 ## Why quietloop
 
@@ -52,9 +105,9 @@ AI coding agents verify their work by running the same checks a developer would.
 
 | Problem | What happens | What quietloop does |
 |---|---|---|
-| **Cost** | Agents spend a large share of their token budget running checks, reading long logs that say everything passed, and re-running checks on code that did not change. | Caches each check against its exact inputs and prints only failure lines. A green run costs a few lines of output. |
-| **False "done"** | Under pressure to finish, an agent may delete or skip a test, remove an assertion, change an expected value, or silence a lint or type error. | The tamper guard reports these changes on every run, and a pinned check policy blocks runs whose checks were weakened. |
-| **Unclear evidence** | A reviewer cannot easily tell what was actually checked on the code in front of them. | A receipt lists every check, its result, its command and an output digest, tied to the exact git tree, with an option to sign it in CI. |
+| **Wasted time and tokens** | Agents re-run checks on code that did not change and read long logs that say everything passed. | Caches each check against its exact inputs and prints only failure lines. A green run is a few lines. |
+| **False "done"** | Under pressure to finish, an agent may delete or skip a test, weaken an assertion, or silence a lint or type error. | The tamper guard reports these changes on every run, and a pinned check policy blocks runs whose checks were weakened. |
+| **Unclear evidence** | A reviewer cannot easily tell what was checked on the code in front of them. | A receipt lists every check, its result and its command, tied to the exact git tree, and can be signed in CI. |
 
 ## Features
 
@@ -67,7 +120,7 @@ AI coding agents verify their work by running the same checks a developer would.
 - **Changed-files mode** for fast iteration: lint and test only what the changed files touch.
 - **Reliable execution.** Per-job timeouts and cancellation stop the whole process tree; a second run in the same repository waits for the first; every run is journaled, and a run whose process died is reported as interrupted.
 
-**Saving tokens and time**
+**Saving time and tokens**
 - **Input-aware cache.** Each job is keyed on the files it reads, its command, the tool and runtime versions, declared environment files and variables, the operating system and architecture, the toolchain version (dotnet, python, go, ...) and the project's lockfiles and project files, so a dependency or toolchain change never reuses an old pass.
 - **Failures only, and less of them.** Error lines are extracted per tool (TypeScript, ESLint, Vitest, pytest, ruff, mypy, `dotnet`), grouped by file, with repeats counted and stack noise removed. Full logs stay on disk, and `quietloop log` or the MCP tool `get_job_log` returns a bounded slice of one on request.
 - **Savings view.** `quietloop savings` shows, per process and per project, what an agent would have used without quietloop, what it received, and the tokens and time saved; `--html` writes one self-contained page. `quietloop report --efficiency` compares periods. Local only; token figures are estimates, not provider billing.
@@ -82,39 +135,6 @@ AI coding agents verify their work by running the same checks a developer would.
 **Integration**
 - **Any agent:** an `AGENTS.md` rules block, an MCP server (with `compact`, `standard`, `detailed` and `full` reply sizes), and a Claude Code skill with an optional auto-check hook.
 - **Zero dependencies to install.** quietloop's two libraries (Zod and YAML) are bundled into the package.
-
-## Installation
-
-Requirements: **Node.js 22 or later** and **git**. quietloop runs on Linux, macOS and Windows.
-
-```bash
-npm install -g quietloop
-quietloop --version
-```
-
-Or run it without installing: `npx quietloop`.
-
-Optional, for Claude Code users:
-
-```bash
-quietloop install-skill        # teaches Claude Code how to use quietloop
-quietloop hooks install        # runs the checks automatically when Claude finishes a turn
-```
-
-## Quick start
-
-```bash
-cd your-repo
-quietloop init --yaml          # 1. write quietloop.yml from your package.json scripts
-quietloop validate             # 2. check the configuration
-quietloop workflows            # 3. see the jobs and workflows it defines
-quietloop                      # 4. run the quick workflow while you work
-quietloop --changed            #    or only what your changes touch
-quietloop full                 # 5. run everything before you commit
-quietloop receipt              # 6. print the evidence for your pull request
-```
-
-`init` also adds `.claude/state/` (cache, logs and run journal) to `.gitignore`. Review the generated `inputs` and `reviewTriggers` so they fit your repository.
 
 ## Configuration
 
@@ -360,7 +380,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - uses: litsense-labs/quietloop@v0.9.1
+      - uses: litsense-labs/quietloop@v0.11.1
         with:
           attest: true
           policy: ${{ vars.QUIETLOOP_POLICY }}   # optional
@@ -462,7 +482,11 @@ quietloop collects **anonymous usage statistics** to measure its benefit. Collec
 | `QUEUED: waiting for another quietloop run` | Another run is active in this repository; quietloop waits for it to finish (up to 30 minutes). |
 | A test passes but is marked `FLAKY` | It failed earlier on the same code. Don't change code for it; investigate the test. |
 
-## Development
+## Contributing and support
+
+- **Questions, bugs and ideas:** [open an issue](https://github.com/litsense-labs/quietloop/issues). A report that your stack did not work is especially useful.
+- **If quietloop saves you time**, a star helps other people find it.
+- **Security reports:** see [SECURITY.md](SECURITY.md).
 
 The source is TypeScript in `src/`. It is bundled with esbuild into `dist/`, which is committed so the GitHub Action can run without installing anything.
 
