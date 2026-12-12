@@ -124,7 +124,7 @@ AI coding agents verify their work by running the same checks a developer would.
 - **Input-aware cache.** Each job is keyed on the files it reads, its command, the tool and runtime versions, declared environment files and variables, the operating system and architecture, the toolchain version (dotnet, python, go, ...) and the project's lockfiles and project files, so a dependency or toolchain change never reuses an old pass.
 - **Failures only, and less of them.** Error lines are extracted per tool (TypeScript, ESLint, Vitest, pytest, ruff, mypy, `dotnet`), grouped by file, with repeats counted and stack noise removed. Full logs stay on disk, and `quietloop log` or the MCP tool `get_job_log` returns a bounded slice of one on request.
 - **Savings view.** `quietloop savings` shows, per process and per project, what an agent would have used without quietloop, what it received, and the tokens and time saved; `--html` writes one self-contained page. `quietloop report --efficiency` compares periods. Local only; token figures are estimates, not provider billing.
-- **Flaky detection.** A job that passes on inputs it just failed on is flagged, so agents don't "fix" code that works.
+- **Flaky detection.** A job that passes on inputs it just failed on or only on a retry is flagged FLAKY and not cached, so agents don't "fix" code that works and a flaky pass is never skipped later. `--fail-on-flaky` fails the run instead.
 
 **Honest evidence**
 - **Tamper guard** for deleted or skipped tests (JavaScript, Python, Go, Java and .NET), removed or weakened assertions, changed expected values, new suppressions and weakened settings.
@@ -239,6 +239,7 @@ quietloop full --json          # machine-readable result
 |---|---|
 | `--changed` | Jobs with a `changed` setting run only on the changed files; jobs whose inputs did not change are skipped. |
 | `--force` | Ignore the cache and run every job. |
+| `--fail-on-flaky` | Fail the run when a mandatory job only passed flakily. Also accepted by `quietloop ci`. |
 | `--json` | Print a single JSON object with each job's outcome, test counts, failure lines and the run id. |
 | `--max-lines N` | Show up to N failure lines (default 40). |
 
@@ -280,7 +281,7 @@ An adapter builds the command for a tool, runs it without a shell, then reads th
 | `build` | `npm run build` | Exit code, and each declared output must be rewritten | — |
 | `junit` | Any program (pytest, Go, Maven, ...) | The JUnit XML file it writes | — |
 
-The following count as failures even when the tool exits with code 0: a report that lists failed tests, a missing report (reports left over from an earlier run are deleted before each run), a run in which no tests executed, and a build that did not write its declared outputs. Tools are run from your project's `node_modules`, never downloaded on demand. See [docs/adapters.md](docs/adapters.md) for options and examples.
+The following count as failures even when the tool exits with code 0: a report that lists failed tests, a missing report (reports left over from an earlier run are deleted before each run), a run in which no tests executed or every test was skipped (unless `--changed`, or `allowEmpty` on the `junit` adapter), and a build that did not write its declared outputs. Tools are run from your project's `node_modules`, never downloaded on demand. See [docs/adapters.md](docs/adapters.md) for options and examples.
 
 ## Tamper guard
 
@@ -380,7 +381,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - uses: litsense-labs/quietloop@v0.11.1
+      - uses: litsense-labs/quietloop@v0.12.0
         with:
           attest: true
           policy: ${{ vars.QUIETLOOP_POLICY }}   # optional
@@ -454,6 +455,7 @@ Full options and exit codes for every command: [docs/commands.md](docs/commands.
 - **No shell unless asked.** `run:` jobs and all adapters start programs directly. Program paths must stay inside the repository. On Windows, `.cmd` and `.bat` files are refused, because they can only run through `cmd.exe`. Changed file names are passed as separate arguments (or safely quoted in `shell:` jobs).
 - **Bounded execution.** Every job has a timeout, and timeouts and cancellations stop the entire process tree.
 - **Secret redaction.** Values of secret-looking environment variables and common token formats (GitHub, GitLab, npm, AWS, OpenAI and Anthropic keys, JWTs, private keys, passwords in URLs) are replaced with `[REDACTED]` in every log quietloop writes or shows.
+- **Hidden output.** Text removed by carriage returns, backspaces, erase codes or relative cursor moves is left out of failure output and `quietloop log`, with a note saying how much. Zero-width, direction-control, tag and stray control characters are shown as `\u{200B}` escapes. This is not a full terminal emulator, and it is no defence against instructions written in plain text. Log files on disk are not changed, so reading one directly shows the raw text.
 - **Strict report parsing.** JUnit reports with `DOCTYPE` or `ENTITY` declarations are refused, along with oversized or deeply nested files.
 - **Agents cannot approve themselves.** Pinning or unpinning the policy is refused under detected AI agents, through MCP, in CI and without an interactive terminal. The MCP server offers no tool to pin, import claims or edit the configuration. Claimed results are always labelled as claims in receipts.
 
@@ -480,7 +482,7 @@ quietloop collects **anonymous usage statistics** to measure its benefit. Collec
 | `<tool> is not installed` | Install your project's dependencies (`npm ci`). Adapters never download tools. |
 | A `.cmd` or `.bat` program is refused on Windows | Use an adapter such as `npm-script`, a `.exe`, or a `shell:` job. |
 | `QUEUED: waiting for another quietloop run` | Another run is active in this repository; quietloop waits for it to finish (up to 30 minutes). |
-| A test passes but is marked `FLAKY` | It failed earlier on the same code. Don't change code for it; investigate the test. |
+| A test passes but is marked `FLAKY` | It failed earlier on the same code, or passed only on a retry. Don't change code for it; investigate the test. It is not cached, so it runs again next time. |
 
 ## Contributing and support
 

@@ -223,3 +223,35 @@ test("adapters: a tool that is not installed is reported as such, not run throug
 });
 
 test("cleanup", () => { rmSync(HOME, { recursive: true, force: true }); });
+
+// ---------------------------------------------------------------- every test skipped
+
+const skipRepo = (cases, extra = "") => {
+  const xml = `<testsuites><testsuite>${cases}</testsuite></testsuites>`;
+  const write = `require("fs").writeFileSync("out/r.xml", ${JSON.stringify(xml)})`;
+  return repo(`version: 1
+jobs:
+  t: { adapter: junit, with: { run: [node, -e, ${JSON.stringify(write)}], report: out/r.xml${extra} } }
+workflows: {}
+`, { "out/.keep": "" });
+};
+const SKIPPED = '<testcase name="a"><skipped/></testcase><testcase name="b"><skipped/></testcase>';
+
+test("junit adapter: a report with only skipped tests fails", () => {
+  const dir = skipRepo(SKIPPED);
+  try {
+    const r = cli(dir, "t");
+    assert.equal(r.status, 1, r.stdout);
+    assert.match(r.stdout, /all 2 tests were skipped/);
+  } finally { cleanup(dir); }
+});
+
+test("junit adapter: allowEmpty accepts an all-skipped report", () => {
+  const dir = skipRepo(SKIPPED, ", allowEmpty: true");
+  try { assert.equal(cli(dir, "t").status, 0); } finally { cleanup(dir); }
+});
+
+test("junit adapter: some skipped and some passed still passes", () => {
+  const dir = skipRepo('<testcase name="a"/><testcase name="b"><skipped/></testcase>');
+  try { assert.equal(cli(dir, "t").status, 0); } finally { cleanup(dir); }
+});

@@ -1,16 +1,16 @@
-// quietloop 0.11.1: built from src/ by scripts/build.mjs. Do not edit; edit src/ and run npm run build.
+// quietloop 0.12.0: built from src/ by scripts/build.mjs. Do not edit; edit src/ and run npm run build.
 import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
   readJUnit
-} from "./chunk-U6V6DTTE.js";
+} from "./chunk-GMOJHUS6.js";
 import {
   npmCli,
   resolveProgram
-} from "./chunk-E3CWBKMM.js";
+} from "./chunk-JLEUNFWO.js";
 import {
   __export
-} from "./chunk-LXU4AH3T.js";
+} from "./chunk-QHVJNB3N.js";
 
 // src/adapters/registry.ts
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -19804,6 +19804,8 @@ function testResult(read, code, opts) {
   const problems = [];
   if (code === 0 && r.tests && r.tests.failed > 0) problems.push(`exit code 0, but the report lists ${r.tests.failed} failed test(s)`);
   if (code === 0 && r.tests && r.tests.total === 0 && !opts.changed && !opts.allowEmpty) problems.push("no tests ran");
+  const t = r.tests;
+  if (code === 0 && t && t.total > 0 && t.skipped === t.total && !opts.changed && !opts.allowEmpty) problems.push(`all ${t.total} tests were skipped`);
   return { tests: r.tests, failures: r.failures, problems };
 }
 var npmRun = (script, args = []) => {

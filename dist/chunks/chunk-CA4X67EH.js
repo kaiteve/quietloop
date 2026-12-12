@@ -1,4 +1,4 @@
-// quietloop 0.11.1: built from src/ by scripts/build.mjs. Do not edit; edit src/ and run npm run build.
+// quietloop 0.12.0: built from src/ by scripts/build.mjs. Do not edit; edit src/ and run npm run build.
 import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
@@ -7,26 +7,26 @@ import {
   loadState,
   saveState,
   snapshot
-} from "./chunk-4VIHGMUT.js";
+} from "./chunk-PLWV3ONC.js";
 import {
   findBase,
   guardSettings,
   namedBase
-} from "./chunk-SO7PLK6F.js";
+} from "./chunk-GS6KEWLP.js";
 import {
   pinStatus,
   workflowFingerprint
-} from "./chunk-N4OI6MOP.js";
+} from "./chunk-ITENXRZW.js";
 import {
   VERSION
-} from "./chunk-CZTQ3RNX.js";
+} from "./chunk-4OCOIXKQ.js";
 import {
   loadProject,
   sha256
-} from "./chunk-ACR3BGUZ.js";
+} from "./chunk-37JCYJEE.js";
 import {
   readJUnit
-} from "./chunk-U6V6DTTE.js";
+} from "./chunk-GMOJHUS6.js";
 
 // src/receipt.ts
 import { execFileSync } from "node:child_process";
@@ -88,7 +88,8 @@ function buildReceipt(root, { base: ref, workflow } = {}) {
     const mandatory = !job.optional;
     const base2 = { name, command, tool, mandatory };
     const proof = state.proof?.[name];
-    if (state.passed?.[name] === key) {
+    const flakyPass = proof?.key === key && Boolean(proof.flaky) && state.failed?.[name] !== key;
+    if (state.passed?.[name] === key || flakyPass) {
       const known = proof?.key === key;
       return {
         ...base2,

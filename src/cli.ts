@@ -25,6 +25,7 @@ Running checks
       --json           machine-readable result
       --max-lines N    error lines to show (default 40)
       --force          ignore the cache
+      --fail-on-flaky  fail the run when a job only passed flakily
   quietloop why <job>                          what the cache key is made of, and whether it will skip
   quietloop status [<run-id>|last] [--brief] [--json]
                                                one run: state, jobs, attempts, failure lines

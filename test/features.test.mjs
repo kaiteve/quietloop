@@ -256,3 +256,84 @@ test("B1: hooks install merges into settings, is idempotent, and uninstalls clea
     assert.equal(readFileSync(file, "utf8"), "{broken"); // never overwrite a file we can't read
   } finally { cleanup(dir); }
 });
+
+const failsOnce = `node -e "const f=require('fs'),p='.claude/state/n';const s=f.existsSync(p);f.writeFileSync(p,'1');process.exit(s?0:1)"`;
+const flakyRepo = (gate = {}) => makeRepo({ gates: { t: { cmd: failsOnce, ...gate } }, profiles: { quick: ["t"] } });
+// retries and optional exist only in quietloop.yml, which wins over gates.json.
+const flakyYml = (extra) => {
+  const dir = makeRepo({ gates: {} });
+  writeFileSync(path.join(dir, "quietloop.yml"), `version: 1\njobs:\n  t:\n    shell: ${JSON.stringify(failsOnce)}\n    ${extra}\nworkflows:\n  quick: [t]\n`);
+  return dir;
+};
+
+test("flaky: a fail then pass on the same code is not cached", () => {
+  const dir = flakyRepo();
+  try {
+    assert.equal(run(dir).status, 1);
+    const flaky = run(dir);
+    assert.equal(flaky.status, 0, flaky.stdout);
+    assert.match(flaky.stdout, /t\s+PASS .*FLAKY/);
+    const again = run(dir).stdout;
+    assert.match(again, /t\s+PASS/);
+    assert.doesNotMatch(again, /FLAKY/);
+    assert.match(run(dir).stdout, /t\s+SKIP/);
+  } finally { cleanup(dir); }
+});
+
+test("flaky: a pass on retry is not cached", () => {
+  const dir = flakyYml("retries: 1");
+  try {
+    assert.match(run(dir).stdout, /FLAKY/);
+    assert.match(run(dir).stdout, /t\s+PASS/);
+  } finally { cleanup(dir); }
+});
+
+test("flaky: --fail-on-flaky fails the run", () => {
+  const dir = flakyRepo();
+  try {
+    run(dir);
+    const r = run(dir, "--fail-on-flaky");
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stdout, /RESULT: FAIL \(flaky: t\)/);
+  } finally { cleanup(dir); }
+});
+
+test("flaky: --fail-on-flaky ignores optional jobs", () => {
+  const dir = flakyYml("optional: true");
+  try {
+    run(dir);
+    const r = run(dir, "--fail-on-flaky");
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /FLAKY/);
+  } finally { cleanup(dir); }
+});
+
+test("flaky: a flaky pass with --changed runs again", () => {
+  const dir = flakyRepo({ changed: `${failsOnce} {files}` });
+  try {
+    writeFileSync(path.join(dir, "src/a.ts"), "changed\n");
+    assert.equal(run(dir, "--changed").status, 1);
+    assert.match(run(dir, "--changed").stdout, /FLAKY/);
+    assert.match(run(dir, "--changed").stdout, /t\s+PASS/);
+  } finally { cleanup(dir); }
+});
+
+test("flaky: the receipt records a flaky pass as passed, and labels it", () => {
+  const dir = flakyYml("retries: 1");
+  try {
+    assert.equal(run(dir, "full").status, 0);
+    const r = run(dir, "receipt");
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /pass.*flaky/);
+    assert.doesNotMatch(r.stdout, /not run/);
+  } finally { cleanup(dir); }
+});
+
+test("flaky: ci --fail-on-flaky without a workflow name still runs full", () => {
+  const dir = makeRepo({ gates: { t: { cmd: counter("t") } }, profiles: { full: ["t"] } });
+  try {
+    const r = run(dir, "ci", "--fail-on-flaky", "--out", ".claude/state/out");
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /GATES full/);
+  } finally { cleanup(dir); }
+});

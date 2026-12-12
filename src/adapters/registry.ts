@@ -79,6 +79,8 @@ function testResult(read: () => { tests: Parsed["tests"]; failures: Failure[] } 
   const problems: string[] = [];
   if (code === 0 && r.tests && r.tests.failed > 0) problems.push(`exit code 0, but the report lists ${r.tests.failed} failed test(s)`);
   if (code === 0 && r.tests && r.tests.total === 0 && !opts.changed && !opts.allowEmpty) problems.push("no tests ran");
+  const t = r.tests;
+  if (code === 0 && t && t.total > 0 && t.skipped === t.total && !opts.changed && !opts.allowEmpty) problems.push(`all ${t.total} tests were skipped`);
   return { tests: r.tests, failures: r.failures, problems };
 }
 

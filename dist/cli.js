@@ -1,11 +1,15 @@
-// quietloop 0.11.1: built from src/ by scripts/build.mjs. Do not edit; edit src/ and run npm run build.
+// quietloop 0.12.0: built from src/ by scripts/build.mjs. Do not edit; edit src/ and run npm run build.
 import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
+import {
+  serve
+} from "./chunks/chunk-WLHXMY4E.js";
+import "./chunks/chunk-B5QSU72D.js";
 import {
   savings,
   savingsHtml,
   savingsText
-} from "./chunks/chunk-Q6QU4Z7O.js";
+} from "./chunks/chunk-MJJI5QW3.js";
 import {
   defaultSettingsPath,
   hooksInstalled,
@@ -13,26 +17,22 @@ import {
   stop,
   turnStart,
   uninstallHooks
-} from "./chunks/chunk-PT5ZTNXN.js";
+} from "./chunks/chunk-2HLDAVUN.js";
 import {
   init
-} from "./chunks/chunk-F3BGWJOZ.js";
+} from "./chunks/chunk-ONFPZKYL.js";
 import {
   logCommand
-} from "./chunks/chunk-EXXGLEMJ.js";
-import {
-  serve
-} from "./chunks/chunk-4ZBTQIAF.js";
-import "./chunks/chunk-HYAQ2BFR.js";
-import "./chunks/chunk-YNPJPIK6.js";
+} from "./chunks/chunk-RXMSSD52.js";
+import "./chunks/chunk-K63CWQJS.js";
 import {
   ciCommand
-} from "./chunks/chunk-RW3DNZJ7.js";
+} from "./chunks/chunk-Q6HEHYGX.js";
 import {
   importCommand,
   receiptCommand,
   verifyReceiptCommand
-} from "./chunks/chunk-MAKQBTD7.js";
+} from "./chunks/chunk-CA4X67EH.js";
 import {
   detectCommand,
   policyCommand,
@@ -40,8 +40,8 @@ import {
   statusCommand,
   validateCommand,
   workflowsCommand
-} from "./chunks/chunk-FWPJNUXM.js";
-import "./chunks/chunk-5BL3TTVO.js";
+} from "./chunks/chunk-EZBB4IZT.js";
+import "./chunks/chunk-RILYCCPM.js";
 import {
   guardCommand,
   repoRoot,
@@ -49,30 +49,31 @@ import {
   reviewScope,
   runGates,
   why
-} from "./chunks/chunk-4VIHGMUT.js";
-import "./chunks/chunk-SO7PLK6F.js";
-import "./chunks/chunk-N4OI6MOP.js";
+} from "./chunks/chunk-PLWV3ONC.js";
+import "./chunks/chunk-GS6KEWLP.js";
+import "./chunks/chunk-ITENXRZW.js";
 import {
   flush,
   setTelemetry,
   telemetryStatus
-} from "./chunks/chunk-L36AL3MD.js";
-import "./chunks/chunk-IBIYSEEP.js";
+} from "./chunks/chunk-FLRTOQMF.js";
 import {
   VERSION,
   packageRoot
-} from "./chunks/chunk-CZTQ3RNX.js";
+} from "./chunks/chunk-4OCOIXKQ.js";
 import {
   buildEfficiencyReport,
   buildReport,
   efficiencyReport
-} from "./chunks/chunk-TPHIYMZ7.js";
-import "./chunks/chunk-ACR3BGUZ.js";
-import "./chunks/chunk-YZDPU7NN.js";
-import "./chunks/chunk-U6V6DTTE.js";
-import "./chunks/chunk-G5XGN6KY.js";
-import "./chunks/chunk-E3CWBKMM.js";
-import "./chunks/chunk-LXU4AH3T.js";
+} from "./chunks/chunk-VWCO4LCE.js";
+import "./chunks/chunk-DAJZEA5C.js";
+import "./chunks/chunk-37JCYJEE.js";
+import "./chunks/chunk-TH7KZZHK.js";
+import "./chunks/chunk-GMOJHUS6.js";
+import "./chunks/chunk-XA3Q4OAU.js";
+import "./chunks/chunk-5LGKNCX4.js";
+import "./chunks/chunk-JLEUNFWO.js";
+import "./chunks/chunk-QHVJNB3N.js";
 
 // src/cli.ts
 import { writeFileSync, mkdirSync, copyFileSync } from "node:fs";
@@ -88,6 +89,7 @@ Running checks
       --json           machine-readable result
       --max-lines N    error lines to show (default 40)
       --force          ignore the cache
+      --fail-on-flaky  fail the run when a job only passed flakily
   quietloop why <job>                          what the cache key is made of, and whether it will skip
   quietloop status [<run-id>|last] [--brief] [--json]
                                                one run: state, jobs, attempts, failure lines

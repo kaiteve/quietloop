@@ -1,4 +1,4 @@
-// quietloop 0.11.1: built from src/ by scripts/build.mjs. Do not edit; edit src/ and run npm run build.
+// quietloop 0.12.0: built from src/ by scripts/build.mjs. Do not edit; edit src/ and run npm run build.
 import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
@@ -6,15 +6,15 @@ import {
   buildReceipt,
   inToto,
   toMarkdown
-} from "./chunk-MAKQBTD7.js";
+} from "./chunk-CA4X67EH.js";
 import {
   check,
   parseArgs
-} from "./chunk-4VIHGMUT.js";
+} from "./chunk-PLWV3ONC.js";
 import {
   blocks,
   guardSettings
-} from "./chunk-SO7PLK6F.js";
+} from "./chunk-GS6KEWLP.js";
 
 // src/ci.ts
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -65,7 +65,7 @@ async function ciCommand(root, args, env = process.env) {
   let opts;
   if (workflow) rest.unshift(workflow);
   try {
-    opts = parseArgs(rest.length ? rest : ["full"]);
+    opts = parseArgs(rest, "full");
   } catch (e) {
     console.error(e.message);
     return 2;

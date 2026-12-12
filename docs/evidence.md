@@ -68,3 +68,7 @@ A matching pin also approves the guard settings in the working copy (see [config
 ## Editing a receipt (0.11)
 
 A receipt file is plain JSON and is not signed, so anyone can edit it. `quietloop verify-receipt` therefore does not trust the stored `verdict`: it recomputes the verdict from the receipt's own checks, pin state and findings, and refuses a receipt where they disagree (`RECEIPT INCONSISTENT`, exit 1). This catches careless or lazy edits (a changed verdict, a failing check made optional). It does **not** stop someone who edits every field consistently, or who hand-writes a receipt for a tree they never checked. For that, produce the receipt in CI and keep it as the CI run's attestation (`quietloop receipt --in-toto`, signed by your CI), not as a file anyone can change.
+
+## Flaky passes
+
+A job that passed after failing on the same code, or only on a retry, is recorded as a flaky pass and is never cached. The receipt labels it; the verdict is the same as for a clean pass.

@@ -1,9 +1,13 @@
-// quietloop 0.11.1: built from src/ by scripts/build.mjs. Do not edit; edit src/ and run npm run build.
+// quietloop 0.12.0: built from src/ by scripts/build.mjs. Do not edit; edit src/ and run npm run build.
 import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
   stateDir
-} from "./chunk-4VIHGMUT.js";
+} from "./chunk-PLWV3ONC.js";
+import {
+  cleanText,
+  hiddenNote
+} from "./chunk-XA3Q4OAU.js";
 
 // src/log.ts
 import { existsSync, readFileSync } from "node:fs";
@@ -18,7 +22,8 @@ function readLog(root, job, q = {}) {
   const file = path.resolve(dir, `${job.replace("@", "-").replace(/:/g, "_")}.log`);
   if (path.dirname(file) !== dir) throw new Error("job must be a plain job name");
   if (!existsSync(file)) throw new Error(`No log for ${job}. Run the check first (quietloop run ${job}).`);
-  const all = readFileSync(file, "utf8").split(/\r?\n/);
+  const clean = cleanText(readFileSync(file, "utf8"));
+  const all = clean.text.split("\n");
   if (all.at(-1) === "") all.pop();
   const max = Math.min(Math.max(1, Math.floor(q.max ?? LOG_DEFAULT_LINES)), LOG_MAX_LINES);
   const ctx = Math.min(Math.max(0, Math.floor(q.context ?? 0)), 10);
@@ -43,7 +48,7 @@ function readLog(root, job, q = {}) {
   }
   const shown = wanted.slice(0, max);
   const text = shown.map((i) => `${i + 1}: ${all[i].length > LINE_CHARS ? `${all[i].slice(0, LINE_CHARS)} \u2026` : all[i]}`).join("\n");
-  return { job, file: path.relative(root, file).replace(/\\/g, "/"), totalLines: all.length, returned: shown.map((i) => i + 1), text, ...matches !== void 0 ? { matches } : {}, hidden: wanted.length - shown.length, truncated: wanted.length > shown.length };
+  return { job, file: path.relative(root, file).replace(/\\/g, "/"), totalLines: all.length, returned: shown.map((i) => i + 1), text, ...matches !== void 0 ? { matches } : {}, hidden: wanted.length - shown.length, truncated: wanted.length > shown.length, ...clean.hidden ? { hiddenBytes: clean.hidden } : {} };
 }
 var num = (v, what) => {
   const n = Number(v);
@@ -81,6 +86,7 @@ function logCommand(root, args) {
     return;
   }
   console.log(`${s.file}: ${s.returned.length} of ${s.totalLines} line(s)${s.matches !== void 0 ? `, ${s.matches} match(es)` : ""}${s.truncated ? `, ${s.hidden} more not shown (narrow with --lines, --grep or --max)` : ""}`);
+  if (s.hiddenBytes) console.log(hiddenNote(s.hiddenBytes));
   if (s.text) console.log(s.text);
 }
 

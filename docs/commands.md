@@ -12,6 +12,7 @@ Runs the named workflows or jobs (default `quick`). A job that already passed on
 |---|---|
 | `--changed` | Only what the changed files touch: adapters with `changed`, and `run`/`shell` jobs with a `changed` command. Other jobs run in full; a job whose inputs didn't change is skipped. |
 | `--force` | Ignore the cache. |
+| `--fail-on-flaky` | Fail the run when a mandatory job passed only after failing on the same code, or only on a retry. |
 | `--json` | One JSON object: `result`, per-job outcome, tests, failure lines, `run.id` and `run.state`, policy state. |
 | `--max-lines N` | Failure lines to show (1 to 1000, default 40). |
 
@@ -86,7 +87,7 @@ Records a result that ran somewhere quietloop couldn't watch, as a **claimed** r
 
 `review-scope` writes `.claude/state/review.diff` and says whether a review is needed (a path in `reviewTriggers` changed), optional, already done or not needed. `review-done` marks the current code as reviewed.
 
-### `quietloop ci [<workflow>] [--base <ref>] [--out <dir>] [--force]`
+### `quietloop ci [<workflow>] [--base <ref>] [--out <dir>] [--force] [--fail-on-flaky]`
 
 For CI: runs the workflow (default `full`), then writes `quietloop-receipt.json`, `.intoto.json` and `.md`. On GitHub Actions it also writes the job summary, an annotation per failure or finding, and the step outputs `verdict`, `receipt` and `receipt-dir`. Exit 1 when a check fails or findings block.
 

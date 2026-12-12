@@ -118,7 +118,9 @@ export function buildReceipt(root: string, { base: ref, workflow }: { base?: str
     const mandatory = !job.optional;
     const base = { name, command, tool, mandatory };
     const proof = state.proof?.[name];
-    if (state.passed?.[name] === key) {
+    // A flaky pass is never cached (so not in `passed`), but it did pass on this code: the proof says so.
+    const flakyPass = proof?.key === key && Boolean(proof.flaky) && state.failed?.[name] !== key;
+    if (state.passed?.[name] === key || flakyPass) {
       // Evidence written before 0.8 has no exit code or output digest: those show as null, never as made-up values.
       const known = proof?.key === key;
       return {

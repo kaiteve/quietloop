@@ -62,7 +62,7 @@ export async function ciCommand(root: string, args: string[], env: NodeJS.Proces
   }
   let opts: CheckOptions;
   if (workflow) rest.unshift(workflow);
-  try { opts = parseArgs(rest.length ? rest : ["full"]); } catch (e) { console.error((e as Error).message); return 2; }
+  try { opts = parseArgs(rest, "full"); } catch (e) { console.error((e as Error).message); return 2; }
   if (opts.changed) { console.error("quietloop ci runs whole checks; --changed is for local work."); return 2; }
 
   opts.guardBase = base ?? "HEAD"; // the run and the receipt judge the same change

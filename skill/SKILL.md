@@ -18,7 +18,7 @@ The runner is the `quietloop` command. A gate is skipped when it already passed 
    Don't run the raw npm commands, and don't spawn a subagent (verify-runner) for gates.
 2. **Read only the summary.** If it says lines are hidden, ask for exactly what you need: `quietloop log <gate> --grep <text> [--context 2]`, `--lines 40-80` or `--tail 30` (at most 400 lines). Never open a whole log file. Through MCP use `detail: "compact"` for the shortest reply and the `get_job_log` tool for the same slices.
 3. **After a fix, re-run the same command.** Gates whose inputs didn't change are skipped for free. If a skip looks wrong, run `quietloop why <gate>`. Use `--force` only for a change the key can't see (for example a database change).
-4. **FLAKY** on a PASS line means that check failed earlier on the same code. Don't change code for it; mention it to the user.
+4. **FLAKY** on a PASS line means that check failed earlier on the same code. Don't change code for it; mention it to the user. It isn't cached, so it runs again next time.
 5. **Auto-check:** when you finish a turn that changed code, quietloop may stop you with "quietloop auto-check (round N of 3): checks are red". Fix the cause and finish again. Don't weaken or delete tests to make them pass. If a failure is unrelated to your change, say so plainly.
 6. **Review:** run `quietloop review-scope` (add `--base master` or `--base main` to review a whole branch).
    - `REVIEW: NEEDED` → spawn the repo's reviewer agent if it has one, otherwise a general reviewer. Tell it to read `.claude/state/review.diff` plus only the files marked `!`, and not to explore.

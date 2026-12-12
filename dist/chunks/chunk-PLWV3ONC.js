@@ -1,4 +1,4 @@
-// quietloop 0.11.1: built from src/ by scripts/build.mjs. Do not edit; edit src/ and run npm run build.
+// quietloop 0.12.0: built from src/ by scripts/build.mjs. Do not edit; edit src/ and run npm run build.
 import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
@@ -6,40 +6,44 @@ import {
   findBase,
   guardSettings,
   namedBase
-} from "./chunk-SO7PLK6F.js";
+} from "./chunk-GS6KEWLP.js";
 import {
   pinStatus,
   workflowFingerprint
-} from "./chunk-N4OI6MOP.js";
+} from "./chunk-ITENXRZW.js";
 import {
   flushInBackground,
   track
-} from "./chunk-L36AL3MD.js";
+} from "./chunk-FLRTOQMF.js";
+import {
+  maybeWeeklyReport,
+  record
+} from "./chunk-VWCO4LCE.js";
 import {
   Journal,
   acquireLock,
   markInterrupted
-} from "./chunk-IBIYSEEP.js";
-import {
-  maybeWeeklyReport,
-  record
-} from "./chunk-TPHIYMZ7.js";
+} from "./chunk-DAJZEA5C.js";
 import {
   loadProject
-} from "./chunk-ACR3BGUZ.js";
+} from "./chunk-37JCYJEE.js";
 import {
   adapterOptions,
   getAdapter
-} from "./chunk-YZDPU7NN.js";
+} from "./chunk-TH7KZZHK.js";
+import {
+  cleanText,
+  hiddenNote
+} from "./chunk-XA3Q4OAU.js";
 import {
   runGraph
-} from "./chunk-G5XGN6KY.js";
+} from "./chunk-5LGKNCX4.js";
 import {
   ExecError,
   redact,
   resolveProgram,
   runProcess
-} from "./chunk-E3CWBKMM.js";
+} from "./chunk-JLEUNFWO.js";
 
 // src/guard.ts
 import { execFileSync } from "node:child_process";
@@ -149,7 +153,6 @@ var ERROR_PATTERNS = [
   // dotnet build / test
 ];
 var NOISE = [/^\s+at\s/, /^\s*❯\s.*node_modules/, /node:internal\//];
-var stripAnsi = (s) => s.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "");
 var TSC_LINE = /^(.+?)\((\d+),(\d+)\): (error TS\d+: .*)$/;
 var COLON_LINE = /^(.+?\.(?:[cm]?[jt]sx?|py)):(\d+):(\d+): (.*)$/;
 function groupByFile(lines) {
@@ -179,7 +182,9 @@ var NAMES_LOCATION = /[\\/]|\.(?:[cm]?[jt]sx?|py)\b|\(\d+,\d+\)|^\s*\d+:\d+\s|\b
 var collapsible = (l) => !NAMES_LOCATION.test(l);
 var similarKey = (l) => l.replace(/\d+/g, "#");
 function extractErrors(log, maxLines = DEFAULT_MAX_LINES) {
-  const lines = stripAnsi(log).split(/\r?\n/);
+  const clean = cleanText(log);
+  const note = clean.hidden ? [hiddenNote(clean.hidden)] : [];
+  const lines = clean.text.split("\n");
   const picked = [];
   const index = /* @__PURE__ */ new Map();
   const repeats = /* @__PURE__ */ new Map();
@@ -205,7 +210,7 @@ function extractErrors(log, maxLines = DEFAULT_MAX_LINES) {
   }
   if (picked.length === 0) {
     const tail = lines.filter((l) => l.trim()).slice(-TAIL_LINES);
-    return { lines: tail, total: tail.length, fromTail: true, files: 0 };
+    return { lines: [...note, ...tail], total: tail.length, fromTail: true, files: 0 };
   }
   for (const [key, n] of repeats) picked[index.get(key)].l += ` (\xD7${n})`;
   const templates = /* @__PURE__ */ new Map();
@@ -225,12 +230,20 @@ function extractErrors(log, maxLines = DEFAULT_MAX_LINES) {
   }
   const grouped = groupByFile(compact);
   const hidden = Math.max(0, grouped.lines.length - maxLines);
-  return { lines: grouped.lines.slice(0, maxLines), total: picked.length, fromTail: false, files: grouped.files, cut: hidden > 0, hidden };
+  return { lines: [...note, ...grouped.lines.slice(0, maxLines)], total: picked.length, fromTail: false, files: grouped.files, cut: hidden > 0, hidden };
 }
 function formatFailures(parsed, maxLines = DEFAULT_MAX_LINES) {
-  const out = parsed.problems.map((p) => `! ${p}`);
+  let hidden = 0;
+  const clean = (s) => {
+    const c = cleanText(s.replace(/\r(?!\n)/g, "\\r"));
+    hidden += c.hidden;
+    return c.text;
+  };
+  const problems = parsed.problems.map(clean);
+  const failures = parsed.failures.map((f) => ({ ...f, file: f.file === void 0 ? void 0 : clean(f.file), title: clean(f.title), message: f.message === void 0 ? void 0 : clean(f.message) }));
+  const out = problems.map((p) => `! ${p}`);
   const byFile = /* @__PURE__ */ new Map();
-  for (const f of parsed.failures) byFile.set(f.file ?? "", [...byFile.get(f.file ?? "") ?? [], f]);
+  for (const f of failures) byFile.set(f.file ?? "", [...byFile.get(f.file ?? "") ?? [], f]);
   for (const [file, list] of byFile) {
     if (file) out.push(file);
     for (const f of list) {
@@ -240,9 +253,9 @@ function formatFailures(parsed, maxLines = DEFAULT_MAX_LINES) {
   }
   const t = parsed.tests;
   const files = [...byFile.keys()].filter(Boolean).length;
-  const what = t ? `${parsed.failures.length} failed test(s) of ${t.total}` : `${parsed.failures.length} error(s)`;
-  const label = `${parsed.failures.length ? `${what}${files ? ` in ${files} file(s)` : ""}` : ""}${parsed.failures.length && parsed.problems.length ? "; " : ""}${parsed.problems.join("; ")}`;
-  return { lines: out.slice(0, maxLines), total: out.length, fromTail: false, files, cut: out.length > maxLines, hidden: Math.max(0, out.length - maxLines), label };
+  const what = t ? `${failures.length} failed test(s) of ${t.total}` : `${failures.length} error(s)`;
+  const label = `${failures.length ? `${what}${files ? ` in ${files} file(s)` : ""}` : ""}${failures.length && problems.length ? "; " : ""}${problems.join("; ")}`;
+  return { lines: [...hidden ? [hiddenNote(hidden)] : [], ...out.slice(0, maxLines)], total: out.length, fromTail: false, files, cut: out.length > maxLines, hidden: Math.max(0, out.length - maxLines), label };
 }
 function stateDir(root) {
   const dir = path.join(root, ".claude", "state");
@@ -404,13 +417,14 @@ function quoteFileFor(f, platform = process.platform) {
   if (platform === "win32") return /[%!"]/.test(f) ? null : `"${f}"`;
   return `'${f.replace(/'/g, "'\\''")}'`;
 }
-function parseArgs(args) {
+function parseArgs(args, fallback = "quick") {
   const opts = { force: false, changed: false, json: false, maxLines: DEFAULT_MAX_LINES, targets: [] };
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === "--force") opts.force = true;
     else if (a === "--changed") opts.changed = true;
     else if (a === "--json") opts.json = true;
+    else if (a === "--fail-on-flaky") opts.failOnFlaky = true;
     else if (a === "--max-lines") {
       const n = Number(args[++i]);
       if (!Number.isInteger(n) || n < 1 || n > 1e3) throw new Error("--max-lines must be a whole number from 1 to 1000");
@@ -418,7 +432,7 @@ function parseArgs(args) {
     } else if (a.startsWith("--")) throw new Error(`Unknown option ${a}`);
     else opts.targets.push(a);
   }
-  if (!opts.targets.length) opts.targets = ["quick"];
+  if (!opts.targets.length) opts.targets = [fallback];
   return opts;
 }
 function planSteps(project, targets) {
@@ -565,6 +579,7 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
   const failures = [];
   const deps = new Map(names.map((n) => [n, new Set(project.jobs[n].needs)]));
   for (let i = 1; i < steps.length; i++) for (const n of steps[i]) for (const prev of steps[i - 1]) if (prev !== n) deps.get(n).add(prev);
+  const flakyJobs = [];
   const runJob = async (name, attempt, signal) => {
     const plan = plans.get(name);
     const job = plan.job;
@@ -603,12 +618,14 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
       return { status: "cancelled" };
     }
     if (x.ok && plan.key) {
-      state.passed[plan.slot] = plan.key;
       const flaky = state.failed[plan.slot] === plan.key || attempt > 1;
+      if (flaky) delete state.passed[plan.slot];
+      else state.passed[plan.slot] = plan.key;
+      if (flaky && !job.optional) flakyJobs.push(name);
       if (!plan.slot.includes("@")) (state.proof ??= {})[name] = { key: plan.key, at: (/* @__PURE__ */ new Date()).toISOString(), secs, flaky: flaky || void 0, cmd: plan.command, exit: r.code, output: r.output, tests, tool: plan.tool };
       delete state.failed[plan.slot];
       saveState(root, state);
-      const flakyNote = attempt > 1 ? `  FLAKY: it failed on attempt ${attempt - 1} of this run and passed on a retry; don't change code for it` : "  FLAKY: it failed on this same code before; don't change code for it";
+      const flakyNote = attempt > 1 ? `  FLAKY: it failed on attempt ${attempt - 1} of this run and passed on a retry; don't change code for it; not cached, so it runs again next time` : "  FLAKY: it failed on this same code before; don't change code for it; not cached, so it runs again next time";
       const line2 = `  ${name.padEnd(pad)}  PASS ${secs}s${scope}${testsNote}${flaky ? flakyNote : ""}`;
       say(line2);
       finishGate(name, flaky ? "flaky" : "pass", { secs, logChars, shownChars: line2.length + 1, tests, optional: job.optional || void 0, attempts: attempt, state: "SUCCEEDED" });
@@ -698,12 +715,14 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
   }
   tamper = [...tamper, ...committed];
   const blockedByGuard = blocks(settings) && tamper.length > 0;
-  const ok = run.state === "SUCCEEDED" && !blockedByGuard;
+  const failedFlaky = opts.failOnFlaky ? flakyJobs : [];
+  const ok = run.state === "SUCCEEDED" && !blockedByGuard && !failedFlaky.length;
   const result = ok ? "pass" : "fail";
   const reasons = [
     ...failures.filter((f) => !f.optional).map((f) => f.name),
     ...run.state === "CANCELLED" ? ["cancelled"] : [],
-    ...blockedByGuard ? ["guard"] : []
+    ...blockedByGuard ? ["guard"] : [],
+    ...failedFlaky.length ? [`flaky: ${failedFlaky.join(", ")}`] : []
   ];
   const optionalRed = failures.filter((f) => f.optional).map((f) => f.name);
   say(ok ? `RESULT: PASS${optionalRed.length ? ` (optional job(s) failed: ${optionalRed.join(", ")})` : ""}` : `RESULT: FAIL (${reasons.join(", ") || run.state.toLowerCase()})`);

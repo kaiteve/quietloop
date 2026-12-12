@@ -6,6 +6,7 @@
 // failed. Every run is journaled (journal.ts) and gated by the check-policy pin (policy.ts) when one is set.
 // State (gitignored): <repo>/.claude/state/{gates.json,logs/,reports/,runs/,review.diff}
 
+import { cleanText, hiddenNote } from "./display.js";
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -118,7 +119,6 @@ const ERROR_PATTERNS = [
 ];
 const NOISE = [/^\s+at\s/, /^\s*❯\s.*node_modules/, /node:internal\//];
 
-const stripAnsi = (s: string) => s.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "");
 const TSC_LINE = /^(.+?)\((\d+),(\d+)\): (error TS\d+: .*)$/;
 const COLON_LINE = /^(.+?\.(?:[cm]?[jt]sx?|py)):(\d+):(\d+): (.*)$/;
 
@@ -148,7 +148,9 @@ const collapsible = (l: string) => !NAMES_LOCATION.test(l);
 const similarKey = (l: string) => l.replace(/\d+/g, "#");
 
 export function extractErrors(log: string, maxLines = DEFAULT_MAX_LINES): Extracted {
-  const lines = stripAnsi(log).split(/\r?\n/);
+  const clean = cleanText(log);
+  const note = clean.hidden ? [hiddenNote(clean.hidden)] : [];
+  const lines = clean.text.split("\n");
   const picked: Array<{ l: string; frame?: string }> = [];
   const index = new Map<string, number>();
   const repeats = new Map<string, number>();
@@ -172,7 +174,7 @@ export function extractErrors(log: string, maxLines = DEFAULT_MAX_LINES): Extrac
   }
   if (picked.length === 0) {
     const tail = lines.filter((l) => l.trim()).slice(-TAIL_LINES);
-    return { lines: tail, total: tail.length, fromTail: true, files: 0 };
+    return { lines: [...note, ...tail], total: tail.length, fromTail: true, files: 0 };
   }
   // Exact repeats are shown once with a count (the count is information; silently dropping them hid how often it happened).
   for (const [key, n] of repeats) picked[index.get(key)!].l += ` (×${n})`;
@@ -192,14 +194,19 @@ export function extractErrors(log: string, maxLines = DEFAULT_MAX_LINES): Extrac
   }
   const grouped = groupByFile(compact);
   const hidden = Math.max(0, grouped.lines.length - maxLines);
-  return { lines: grouped.lines.slice(0, maxLines), total: picked.length, fromTail: false, files: grouped.files, cut: hidden > 0, hidden };
+  return { lines: [...note, ...grouped.lines.slice(0, maxLines)], total: picked.length, fromTail: false, files: grouped.files, cut: hidden > 0, hidden };
 }
 
 /** Failures an adapter read from the tool's report, grouped by file like extractErrors. */
 export function formatFailures(parsed: Parsed, maxLines = DEFAULT_MAX_LINES): Extracted & { label: string } {
-  const out: string[] = parsed.problems.map((p) => `! ${p}`);
+  let hidden = 0;
+  // A lone CR in a report is part of the message (a CRLF assertion), not a redraw: show it.
+  const clean = (s: string): string => { const c = cleanText(s.replace(/\r(?!\n)/g, "\\r")); hidden += c.hidden; return c.text; };
+  const problems = parsed.problems.map(clean);
+  const failures = parsed.failures.map((f) => ({ ...f, file: f.file === undefined ? undefined : clean(f.file), title: clean(f.title), message: f.message === undefined ? undefined : clean(f.message) }));
+  const out: string[] = problems.map((p) => `! ${p}`);
   const byFile = new Map<string, Failure[]>();
-  for (const f of parsed.failures) byFile.set(f.file ?? "", [...(byFile.get(f.file ?? "") ?? []), f]);
+  for (const f of failures) byFile.set(f.file ?? "", [...(byFile.get(f.file ?? "") ?? []), f]);
   for (const [file, list] of byFile) {
     if (file) out.push(file);
     for (const f of list) {
@@ -209,9 +216,9 @@ export function formatFailures(parsed: Parsed, maxLines = DEFAULT_MAX_LINES): Ex
   }
   const t = parsed.tests;
   const files = [...byFile.keys()].filter(Boolean).length;
-  const what = t ? `${parsed.failures.length} failed test(s) of ${t.total}` : `${parsed.failures.length} error(s)`;
-  const label = `${parsed.failures.length ? `${what}${files ? ` in ${files} file(s)` : ""}` : ""}${parsed.failures.length && parsed.problems.length ? "; " : ""}${parsed.problems.join("; ")}`;
-  return { lines: out.slice(0, maxLines), total: out.length, fromTail: false, files, cut: out.length > maxLines, hidden: Math.max(0, out.length - maxLines), label };
+  const what = t ? `${failures.length} failed test(s) of ${t.total}` : `${failures.length} error(s)`;
+  const label = `${failures.length ? `${what}${files ? ` in ${files} file(s)` : ""}` : ""}${failures.length && problems.length ? "; " : ""}${problems.join("; ")}`;
+  return { lines: [...(hidden ? [hiddenNote(hidden)] : []), ...out.slice(0, maxLines)], total: out.length, fromTail: false, files, cut: out.length > maxLines, hidden: Math.max(0, out.length - maxLines), label };
 }
 
 export function stateDir(root: string): string {
@@ -399,15 +406,16 @@ export function quoteFileFor(f: string, platform: NodeJS.Platform = process.plat
   return `'${f.replace(/'/g, "'\\''")}'`;
 }
 
-export interface CheckOptions { force: boolean; changed: boolean; json: boolean; maxLines: number; targets: string[]; signal?: AbortSignal; /** What the tamper guard compares with; default findBase(). */ guardBase?: string }
+export interface CheckOptions { force: boolean; changed: boolean; json: boolean; maxLines: number; targets: string[]; /** A mandatory job that only passed flakily fails the run. */ failOnFlaky?: boolean; signal?: AbortSignal; /** What the tamper guard compares with; default findBase(). */ guardBase?: string }
 
-export function parseArgs(args: string[]): CheckOptions {
+export function parseArgs(args: string[], fallback = "quick"): CheckOptions {
   const opts: CheckOptions = { force: false, changed: false, json: false, maxLines: DEFAULT_MAX_LINES, targets: [] };
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === "--force") opts.force = true;
     else if (a === "--changed") opts.changed = true;
     else if (a === "--json") opts.json = true;
+    else if (a === "--fail-on-flaky") opts.failOnFlaky = true;
     else if (a === "--max-lines") {
       const n = Number(args[++i]);
       if (!Number.isInteger(n) || n < 1 || n > 1000) throw new Error("--max-lines must be a whole number from 1 to 1000");
@@ -415,7 +423,7 @@ export function parseArgs(args: string[]): CheckOptions {
     } else if (a.startsWith("--")) throw new Error(`Unknown option ${a}`);
     else opts.targets.push(a);
   }
-  if (!opts.targets.length) opts.targets = ["quick"];
+  if (!opts.targets.length) opts.targets = [fallback];
   return opts;
 }
 
@@ -634,6 +642,7 @@ async function runChecks(
   const deps = new Map<string, Set<string>>(names.map((n) => [n, new Set(project.jobs[n].needs)]));
   for (let i = 1; i < steps.length; i++) for (const n of steps[i]) for (const prev of steps[i - 1]) if (prev !== n) deps.get(n)!.add(prev);
 
+  const flakyJobs: string[] = [];
   const runJob = async (name: string, attempt: number, signal: AbortSignal): Promise<JobOutcome & { retryable?: boolean }> => {
     const plan = plans.get(name)!;
     const job = plan.job;
@@ -673,15 +682,18 @@ async function runChecks(
       return { status: "cancelled" };
     }
     if (x.ok && plan.key) {
-      state.passed[plan.slot] = plan.key;
       const flaky = state.failed[plan.slot] === plan.key || attempt > 1;
+      // A flaky pass is not cached: only a clean pass may be skipped next time.
+      if (flaky) delete state.passed[plan.slot];
+      else state.passed[plan.slot] = plan.key;
+      if (flaky && !job.optional) flakyJobs.push(name);
       // Evidence for `quietloop receipt`: when this full check last passed on these exact inputs.
       if (!plan.slot.includes("@")) (state.proof ??= {})[name] = { key: plan.key, at: new Date().toISOString(), secs, flaky: flaky || undefined, cmd: plan.command, exit: r!.code, output: r!.output, tests, tool: plan.tool };
       delete state.failed[plan.slot];
       saveState(root, state);
       const flakyNote = attempt > 1
-        ? `  FLAKY: it failed on attempt ${attempt - 1} of this run and passed on a retry; don't change code for it`
-        : "  FLAKY: it failed on this same code before; don't change code for it";
+        ? `  FLAKY: it failed on attempt ${attempt - 1} of this run and passed on a retry; don't change code for it; not cached, so it runs again next time`
+        : "  FLAKY: it failed on this same code before; don't change code for it; not cached, so it runs again next time";
       const line = `  ${name.padEnd(pad)}  PASS ${secs}s${scope}${testsNote}${flaky ? flakyNote : ""}`;
       say(line);
       finishGate(name, flaky ? "flaky" : "pass", { secs, logChars, shownChars: line.length + 1, tests, optional: job.optional || undefined, attempts: attempt, state: "SUCCEEDED" });
@@ -761,12 +773,14 @@ async function runChecks(
   }
   tamper = [...tamper, ...committed];
   const blockedByGuard = blocks(settings) && tamper.length > 0;
-  const ok = run.state === "SUCCEEDED" && !blockedByGuard;
+  const failedFlaky = opts.failOnFlaky ? flakyJobs : [];
+  const ok = run.state === "SUCCEEDED" && !blockedByGuard && !failedFlaky.length;
   const result = ok ? "pass" : "fail";
   const reasons = [
     ...failures.filter((f) => !f.optional).map((f) => f.name),
     ...(run.state === "CANCELLED" ? ["cancelled"] : []),
     ...(blockedByGuard ? ["guard"] : []),
+    ...(failedFlaky.length ? [`flaky: ${failedFlaky.join(", ")}`] : []),
   ];
   const optionalRed = failures.filter((f) => f.optional).map((f) => f.name);
   say(ok ? `RESULT: PASS${optionalRed.length ? ` (optional job(s) failed: ${optionalRed.join(", ")})` : ""}` : `RESULT: FAIL (${reasons.join(", ") || run.state.toLowerCase()})`);

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.12.0
+
+A pass you can trust.
+
+- **A flaky pass is no longer cached.** A job that passed after failing on the same code, or only on a retry, runs again next time. `--fail-on-flaky` (runs and `quietloop ci`) makes it fail the run.
+- **A test run with every test skipped fails.** Applies to adapters that read a test report; `--changed` runs and `allowEmpty` are exempt. Jobs judged only by exit code (`npm-script`, `shell`) can't be checked.
+- **Erased and invisible text can't reach the agent unmarked.** Failure output and `quietloop log` apply carriage returns, backspaces, erase codes and relative cursor moves, say how much was left out, and escape zero-width, direction-control, tag and control characters. Log files on disk are unchanged.
+
+What you may notice:
+
+- A flaky check runs one more time than before.
+- A suite where everything is skipped now fails.
+- Failure output may carry a `bytes of erased output hidden` note.
+
 ## 0.11.1
 
 **Security: an agent could get around the tamper guard.** Please upgrade.
