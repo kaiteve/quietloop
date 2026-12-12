@@ -11,7 +11,9 @@ import { extractErrors, matcher, quoteFileFor } from "../dist/gate.js";
 
 const BIN = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "bin", "quietloop.mjs");
 const HOME = mkdtempSync(path.join(tmpdir(), "ql-feat-home-"));
-const ENV = { ...process.env, QUIETLOOP_HOME: HOME, DO_NOT_TRACK: "1" };
+// Without the runner's own variables: `quietloop ci` would look for this repository's commits in the temporary one.
+const CLEAN = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(GITHUB_|RUNNER_|CI$)/.test(k)));
+const ENV = { ...CLEAN, QUIETLOOP_HOME: HOME, DO_NOT_TRACK: "1" };
 
 function makeRepo(config, files = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), "ql-feat-"));
