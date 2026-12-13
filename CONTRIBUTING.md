@@ -30,5 +30,7 @@ Tests create temporary git repositories in your OS temp folder and clean them up
 ## Releasing (maintainers)
 
 1. Bump `version` in `package.json` and add a `## <version>` section to `CHANGELOG.md`.
-2. `npm publish --access public`.
-3. Push the tag: `git tag v<version> && git push origin v<version>`. The Release workflow creates the GitHub release from the changelog section.
+2. Commit, push `master` and wait for CI to pass.
+3. Push the tag: `git tag v<version> && git push origin v<version>`. The Publish workflow publishes to npm, and the Release workflow creates the GitHub release from the changelog section. No `npm publish` by hand.
+
+The Publish workflow uses [npm trusted publishing](https://docs.npmjs.com/trusted-publishers), so no npm token is stored. On npmjs.com, the package's trusted publisher must be GitHub Actions, `litsense-labs` / `quietloop`, workflow `publish.yml`, with `npm publish` allowed. npm expires a new publisher that hasn't published within 2 days, so add it just before a release.

@@ -1,0 +1,40 @@
+name: Publish
+
+# Publishes to npm when a version tag is pushed, with npm trusted publishing: no token is stored anywhere.
+# npm has to trust this repository and this file name: package Settings → Trusted publishing.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    # Trusted publishing works on GitHub-hosted runners only.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Check the tag matches package.json
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"; exit 1
+          fi
+      - run: git config --global user.email "ci@example.com" && git config --global user.name "ci"
+      - run: npm ci
+      - name: dist matches the source
+        run: |
+          npm run build
+          test -z "$(git status --porcelain -- dist)" || { git status --porcelain -- dist; echo "::error title=dist is stale::Run npm run build and commit dist/."; exit 1; }
+      # prepublishOnly runs the type check and the tests first; a failure stops the publish.
+      - run: npm publish --access public
+        env:
+          DO_NOT_TRACK: "1"
