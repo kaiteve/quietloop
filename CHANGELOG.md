@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.1
+
+- **`quietloop init` no longer writes a config that is never read.** In a repo with `quietloop.yml`, `init` and `init --agents` also wrote `.claude/gates.json`, which `quietloop.yml` takes priority over. They now leave it out; `--force` still writes it.
+
 ## 0.13.0
 
 - **Raw check commands are pointed to quietloop.** `quietloop hooks install` now also adds a Claude Code pre-command hook: a command such as `npm test` that a configured job already covers is not run, and the reply names the `quietloop run` command to use. Commands with extra arguments, single-file test runs and checks no job covers run as before. `QUIETLOOP_RAW=1` in front of a command lets it through; `hook: { redirect: false }` switches it off.

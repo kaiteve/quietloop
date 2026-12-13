@@ -1,16 +1,16 @@
-// quietloop 0.13.0: built from src/ by scripts/build.mjs. Do not edit; edit src/ and run npm run build.
+// quietloop 0.13.1: built from src/ by scripts/build.mjs. Do not edit; edit src/ and run npm run build.
 import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
   writeAgentRules
-} from "./chunk-CQ5WRAZN.js";
+} from "./chunk-II5IMV25.js";
 import {
   configFile,
   require_dist
-} from "./chunk-ZIOIGQYI.js";
+} from "./chunk-ML3SZFGP.js";
 import {
   __toESM
-} from "./chunk-432ISHEO.js";
+} from "./chunk-PM5IHOZE.js";
 
 // src/init.ts
 var import_yaml = __toESM(require_dist(), 1);
@@ -75,8 +75,9 @@ function init(root, args = []) {
     if (existsSync(path.join(root, ".claude", "gates.json"))) return;
   }
   const file = path.join(root, ".claude", "gates.json");
-  if (existsSync(file) && !args.includes("--force")) {
-    console.log(".claude/gates.json already exists (use --force to overwrite).");
+  const existing = configFile(root);
+  if (existing && !args.includes("--force")) {
+    console.log(existsSync(file) ? ".claude/gates.json already exists (use --force to overwrite)." : `${existing} already exists (use --force to write .claude/gates.json anyway; ${existing} is used before it).`);
   } else {
     const config = detectConfig(root);
     if (!config) {

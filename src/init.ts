@@ -76,8 +76,12 @@ export function init(root: string, args: string[] = []): void {
     if (existsSync(path.join(root, ".claude", "gates.json"))) return;
   }
   const file = path.join(root, ".claude", "gates.json");
-  if (existsSync(file) && !args.includes("--force")) {
-    console.log(".claude/gates.json already exists (use --force to overwrite).");
+  // quietloop.yml is used before gates.json, so writing one next to it would create a config that is never read.
+  const existing = configFile(root);
+  if (existing && !args.includes("--force")) {
+    console.log(existsSync(file)
+      ? ".claude/gates.json already exists (use --force to overwrite)."
+      : `${existing} already exists (use --force to write .claude/gates.json anyway; ${existing} is used before it).`);
   } else {
     const config = detectConfig(root);
     if (!config) {

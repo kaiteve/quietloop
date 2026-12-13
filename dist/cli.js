@@ -1,15 +1,15 @@
-// quietloop 0.13.0: built from src/ by scripts/build.mjs. Do not edit; edit src/ and run npm run build.
+// quietloop 0.13.1: built from src/ by scripts/build.mjs. Do not edit; edit src/ and run npm run build.
 import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
   serve
-} from "./chunks/chunk-MX45HMU6.js";
-import "./chunks/chunk-LW75ZJLE.js";
+} from "./chunks/chunk-H3ULSN4D.js";
+import "./chunks/chunk-RMPSYULB.js";
 import {
   savings,
   savingsHtml,
   savingsText
-} from "./chunks/chunk-RQTXPATY.js";
+} from "./chunks/chunk-CLQSTLHW.js";
 import {
   defaultSettingsPath,
   hooksInstalled,
@@ -18,23 +18,23 @@ import {
   stop,
   turnStart,
   uninstallHooks
-} from "./chunks/chunk-DTQ7G6XO.js";
-import "./chunks/chunk-3VW763HF.js";
+} from "./chunks/chunk-I6BZBG5W.js";
+import "./chunks/chunk-FTLWQGT2.js";
 import {
   init
-} from "./chunks/chunk-KCKE734U.js";
+} from "./chunks/chunk-A3ZPPMGA.js";
 import {
   logCommand
-} from "./chunks/chunk-NEHJBP76.js";
-import "./chunks/chunk-CQ5WRAZN.js";
+} from "./chunks/chunk-HMTUGFJ4.js";
+import "./chunks/chunk-II5IMV25.js";
 import {
   ciCommand
-} from "./chunks/chunk-SILUG2BM.js";
+} from "./chunks/chunk-YYPPINKH.js";
 import {
   importCommand,
   receiptCommand,
   verifyReceiptCommand
-} from "./chunks/chunk-CW7DVKBV.js";
+} from "./chunks/chunk-53YNL6WB.js";
 import {
   detectCommand,
   policyCommand,
@@ -42,8 +42,8 @@ import {
   statusCommand,
   validateCommand,
   workflowsCommand
-} from "./chunks/chunk-GDKQ3FPS.js";
-import "./chunks/chunk-NHIGHSSK.js";
+} from "./chunks/chunk-PQHVSM4Y.js";
+import "./chunks/chunk-OTKLXNHU.js";
 import {
   guardCommand,
   repoRoot,
@@ -51,31 +51,31 @@ import {
   reviewScope,
   runGates,
   why
-} from "./chunks/chunk-Y4IAWVPP.js";
-import "./chunks/chunk-KHOVHZM3.js";
-import "./chunks/chunk-P3ZBDRKF.js";
+} from "./chunks/chunk-NAVEHHVL.js";
+import "./chunks/chunk-OOF4W3L4.js";
+import "./chunks/chunk-6GOCQFFZ.js";
 import {
   flush,
   setTelemetry,
   telemetryStatus
-} from "./chunks/chunk-2K4FCS22.js";
+} from "./chunks/chunk-23ROGCWO.js";
 import {
   VERSION,
   packageRoot
-} from "./chunks/chunk-KBQYPEJU.js";
+} from "./chunks/chunk-IBLWD2S6.js";
 import {
   buildEfficiencyReport,
   buildReport,
   efficiencyReport
-} from "./chunks/chunk-ATPS2FR4.js";
-import "./chunks/chunk-E2XC3QON.js";
-import "./chunks/chunk-ZIOIGQYI.js";
-import "./chunks/chunk-5A645ZGN.js";
-import "./chunks/chunk-K7BSDTO2.js";
-import "./chunks/chunk-EXJ2ERDS.js";
-import "./chunks/chunk-YUDOS5GC.js";
-import "./chunks/chunk-IPQLWKFF.js";
-import "./chunks/chunk-432ISHEO.js";
+} from "./chunks/chunk-U4P2GZU5.js";
+import "./chunks/chunk-T3UDZZMT.js";
+import "./chunks/chunk-ML3SZFGP.js";
+import "./chunks/chunk-QBMEYRU2.js";
+import "./chunks/chunk-VFSXI3FV.js";
+import "./chunks/chunk-AWRUPV2A.js";
+import "./chunks/chunk-HHFCLLGN.js";
+import "./chunks/chunk-QSUWZQ5Y.js";
+import "./chunks/chunk-PM5IHOZE.js";
 
 // src/cli.ts
 import { writeFileSync, mkdirSync, copyFileSync } from "node:fs";

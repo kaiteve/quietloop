@@ -1,9 +1,9 @@
-// quietloop 0.13.0: built from src/ by scripts/build.mjs. Do not edit; edit src/ and run npm run build.
+// quietloop 0.13.1: built from src/ by scripts/build.mjs. Do not edit; edit src/ and run npm run build.
 import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
   coveringJobs
-} from "./chunk-3VW763HF.js";
+} from "./chunk-FTLWQGT2.js";
 import {
   check,
   formatFinding,
@@ -13,19 +13,19 @@ import {
   repoRoot,
   saveState,
   snapshot
-} from "./chunk-Y4IAWVPP.js";
+} from "./chunk-NAVEHHVL.js";
 import {
   guardSettings
-} from "./chunk-KHOVHZM3.js";
+} from "./chunk-OOF4W3L4.js";
 import {
   binPath
-} from "./chunk-KBQYPEJU.js";
+} from "./chunk-IBLWD2S6.js";
 import {
   configExists,
   guardConfigAt,
   loadProject,
   rawGuardConfig
-} from "./chunk-ZIOIGQYI.js";
+} from "./chunk-ML3SZFGP.js";
 
 // src/hook.ts
 import { spawnSync } from "node:child_process";

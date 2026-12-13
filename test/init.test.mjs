@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -78,4 +78,20 @@ test("a second test runner (component) gets its own step, not the parallel one",
     const c = detectConfig(dir);
     assert.deepEqual(c.profiles.full, [["lint", "test"], "component", "build"]);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("init leaves a repo with quietloop.yml alone: no second config that would be ignored", () => {
+  for (const args of [["init"], ["init", "--agents"]]) {
+    const dir = tmp();
+    try {
+      spawnSync("git", ["init", "-q"], { cwd: dir });
+      writeFileSync(path.join(dir, "package.json"), JSON.stringify({ scripts: { test: "node --test" } }));
+      writeFileSync(path.join(dir, "quietloop.yml"), "version: 1\n");
+      const r = spawnSync(process.execPath, [BIN, ...args], { cwd: dir, encoding: "utf8", env: { ...process.env, DO_NOT_TRACK: "1" } });
+      assert.equal(r.status, 0, r.stderr);
+      assert.ok(!existsSync(path.join(dir, ".claude", "gates.json")), `${args.join(" ")} wrote .claude/gates.json`);
+      assert.match(r.stdout, /quietloop\.yml already exists/);
+      assert.equal(existsSync(path.join(dir, "AGENTS.md")), args.includes("--agents"));
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }
 });
