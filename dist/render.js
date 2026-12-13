@@ -1,4 +1,4 @@
-// quietloop 0.12.0: built from src/ by scripts/build.mjs. Do not edit; edit src/ and run npm run build.
+// quietloop 0.13.0: built from src/ by scripts/build.mjs. Do not edit; edit src/ and run npm run build.
 import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
@@ -6,8 +6,8 @@ import {
   MAX_LINES,
   renderCompact,
   structured
-} from "./chunks/chunk-B5QSU72D.js";
-import "./chunks/chunk-QHVJNB3N.js";
+} from "./chunks/chunk-LW75ZJLE.js";
+import "./chunks/chunk-432ISHEO.js";
 export {
   DETAILS,
   MAX_LINES,

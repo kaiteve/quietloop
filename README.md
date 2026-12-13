@@ -381,7 +381,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - uses: litsense-labs/quietloop@v0.12.0
+      - uses: litsense-labs/quietloop@v0.13.0
         with:
           attest: true
           policy: ${{ vars.QUIETLOOP_POLICY }}   # optional
