@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Raw check commands are pointed to quietloop.** `quietloop hooks install` now also adds a Claude Code pre-command hook: a command such as `npm test` that a configured job already covers is not run, and the reply names the `quietloop run` command to use. Commands with extra arguments, single-file test runs and checks no job covers run as before. `QUIETLOOP_RAW=1` in front of a command lets it through; `hook: { redirect: false }` switches it off.
+- **The savings report counts `npm test`.** It was missed as a raw check command, so the share of checks run through quietloop read higher than it was.
+
+If you already installed the hooks, run `quietloop hooks install` again to add the new one.
+
 ## 0.12.0
 
 A pass you can trust.

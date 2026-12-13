@@ -3,36 +3,38 @@ import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
   serve
-} from "./chunks/chunk-WLHXMY4E.js";
+} from "./chunks/chunk-5UN77WNQ.js";
 import "./chunks/chunk-B5QSU72D.js";
 import {
   savings,
   savingsHtml,
   savingsText
-} from "./chunks/chunk-MJJI5QW3.js";
+} from "./chunks/chunk-UKCLQGP7.js";
 import {
   defaultSettingsPath,
   hooksInstalled,
   installHooks,
+  preCommand,
   stop,
   turnStart,
   uninstallHooks
-} from "./chunks/chunk-2HLDAVUN.js";
+} from "./chunks/chunk-CSVUITQN.js";
+import "./chunks/chunk-J4OXG6GR.js";
 import {
   init
-} from "./chunks/chunk-ONFPZKYL.js";
+} from "./chunks/chunk-6AQDQIEH.js";
 import {
   logCommand
-} from "./chunks/chunk-RXMSSD52.js";
+} from "./chunks/chunk-MO3FCWOF.js";
 import "./chunks/chunk-K63CWQJS.js";
 import {
   ciCommand
-} from "./chunks/chunk-Q6HEHYGX.js";
+} from "./chunks/chunk-HP64XHPP.js";
 import {
   importCommand,
   receiptCommand,
   verifyReceiptCommand
-} from "./chunks/chunk-CA4X67EH.js";
+} from "./chunks/chunk-KY2XWVP2.js";
 import {
   detectCommand,
   policyCommand,
@@ -40,8 +42,8 @@ import {
   statusCommand,
   validateCommand,
   workflowsCommand
-} from "./chunks/chunk-EZBB4IZT.js";
-import "./chunks/chunk-RILYCCPM.js";
+} from "./chunks/chunk-DM2SFS7X.js";
+import "./chunks/chunk-P263EBT2.js";
 import {
   guardCommand,
   repoRoot,
@@ -49,14 +51,14 @@ import {
   reviewScope,
   runGates,
   why
-} from "./chunks/chunk-PLWV3ONC.js";
-import "./chunks/chunk-GS6KEWLP.js";
-import "./chunks/chunk-ITENXRZW.js";
+} from "./chunks/chunk-B2552KUO.js";
+import "./chunks/chunk-IX7Z6BLN.js";
+import "./chunks/chunk-D4C2NDFY.js";
 import {
   flush,
   setTelemetry,
   telemetryStatus
-} from "./chunks/chunk-FLRTOQMF.js";
+} from "./chunks/chunk-TTNSGECM.js";
 import {
   VERSION,
   packageRoot
@@ -65,9 +67,9 @@ import {
   buildEfficiencyReport,
   buildReport,
   efficiencyReport
-} from "./chunks/chunk-VWCO4LCE.js";
+} from "./chunks/chunk-V3I2M5OU.js";
 import "./chunks/chunk-DAJZEA5C.js";
-import "./chunks/chunk-37JCYJEE.js";
+import "./chunks/chunk-OGJV5YGZ.js";
 import "./chunks/chunk-TH7KZZHK.js";
 import "./chunks/chunk-GMOJHUS6.js";
 import "./chunks/chunk-XA3Q4OAU.js";
@@ -189,7 +191,10 @@ if (cmd === "--help" || cmd === "-h" || cmd === "help") {
 } else if (cmd === "hook") {
   try {
     if (args[1] === "turn-start") turnStart();
-    else if (args[1] === "stop") {
+    else if (args[1] === "pre-command") {
+      const res = preCommand();
+      if (res) process.stdout.write(JSON.stringify(res));
+    } else if (args[1] === "stop") {
       const res = await stop();
       if (res) process.stdout.write(JSON.stringify(res));
     }
@@ -201,7 +206,7 @@ if (cmd === "--help" || cmd === "-h" || cmd === "help") {
   const sub = args[1] ?? "status";
   const file = opt("--settings") ?? defaultSettingsPath();
   try {
-    if (sub === "install") console.log(`Auto-check installed in ${installHooks(file)}. Claude Code runs quietloop when it finishes a turn that changed code.`);
+    if (sub === "install") console.log(`Auto-check installed in ${installHooks(file)}. Claude Code runs quietloop when it finishes a turn that changed code, and is pointed to quietloop when it runs a covered check directly.`);
     else if (sub === "uninstall") console.log(`Auto-check removed from ${uninstallHooks(file)}.`);
     else if (sub === "status") console.log(`Auto-check is ${hooksInstalled(file) ? "installed" : "not installed"} (${file}).`);
     else {

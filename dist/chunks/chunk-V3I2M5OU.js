@@ -45,7 +45,7 @@ function readEvents(sinceMs) {
     }
   }).filter((e) => e && Date.parse(e.t) >= sinceMs);
 }
-var RAW = /\b(npm run (verify|test|lint|build|type-?check|test:integration|test:component)(?![\w:-])|npx (vitest|tsc|eslint)\b|tsc --noEmit|pytest\b|ruff (check|format))/;
+var RAW = /\b(npm (test|t)(?![\w:-])|npm run (verify|test|lint|build|type-?check|test:integration|test:component)(?![\w:-])|npx (vitest|tsc|eslint)\b|tsc --noEmit|pytest\b|ruff (check|format))/;
 var TEST_RUNNER = /\b(vitest|pytest|jest)\b|\bnpm (run )?test(:\w+)? --/;
 var TEST_TARGET = /^(?!-)(\S*[/\\]\S*|\S+\.(test|spec)\.[cm]?[jt]sx?|\S*test_\w*\.py|\S+_test\.py|\S+::\S+)$/;
 function runnableText(cmd) {
@@ -309,6 +309,7 @@ export {
   writeMeta,
   record,
   readEvents,
+  runnableText,
   classifyCommand,
   adoption,
   buildReport,

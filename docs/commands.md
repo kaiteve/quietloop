@@ -95,7 +95,7 @@ For CI: runs the workflow (default `full`), then writes `quietloop-receipt.json`
 
 | Command | Meaning |
 |---|---|
-| `quietloop hooks install\|uninstall\|status [--settings <file>]` | The Claude Code auto-check: checks run when the agent finishes a turn that changed code; red sends the failure lines back (at most 3 rounds). |
+| `quietloop hooks install\|uninstall\|status [--settings <file>]` | The Claude Code auto-check: checks run when the agent finishes a turn that changed code; red sends the failure lines back (at most 3 rounds). A raw check command that a configured job covers (same folder, no extra arguments) is stopped before it runs, with the `quietloop run` command to use; `QUIETLOOP_RAW=1` in front lets it through. Run `install` again after upgrading to add new hooks. |
 | `quietloop mcp` | MCP server over stdio (below). |
 | `quietloop install-skill` | Copies the Claude Code skill to `~/.claude/skills/quietloop`. |
 | `quietloop report [--days N] [--out <file>]` | Local report of time and tokens saved. |

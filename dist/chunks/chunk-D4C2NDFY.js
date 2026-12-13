@@ -3,14 +3,14 @@ import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
   detectAgent
-} from "./chunk-FLRTOQMF.js";
+} from "./chunk-TTNSGECM.js";
 import {
   home
-} from "./chunk-VWCO4LCE.js";
+} from "./chunk-V3I2M5OU.js";
 import {
   canonical,
   sha256
-} from "./chunk-37JCYJEE.js";
+} from "./chunk-OGJV5YGZ.js";
 
 // src/policy.ts
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";

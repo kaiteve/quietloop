@@ -2,6 +2,9 @@
 import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
+  coveringJobs
+} from "./chunk-J4OXG6GR.js";
+import {
   check,
   formatFinding,
   guard,
@@ -10,10 +13,10 @@ import {
   repoRoot,
   saveState,
   snapshot
-} from "./chunk-PLWV3ONC.js";
+} from "./chunk-B2552KUO.js";
 import {
   guardSettings
-} from "./chunk-GS6KEWLP.js";
+} from "./chunk-IX7Z6BLN.js";
 import {
   binPath
 } from "./chunk-4OCOIXKQ.js";
@@ -22,7 +25,7 @@ import {
   guardConfigAt,
   loadProject,
   rawGuardConfig
-} from "./chunk-37JCYJEE.js";
+} from "./chunk-OGJV5YGZ.js";
 
 // src/hook.ts
 import { spawnSync } from "node:child_process";
@@ -148,6 +151,29 @@ ${summary}` };
 ${summary}`
   };
 }
+function preCommand(input = readStdin()) {
+  const command = input.tool_input?.command;
+  const tool = input.tool_name;
+  if (tool !== "Bash" && tool !== "PowerShell" || typeof command !== "string") return null;
+  if (!/\b(npm|npx|tsc|vitest|jest|eslint|pytest|ruff)\b/.test(command)) return null;
+  const root = rootFor(input.cwd);
+  if (!root || !configExists(root)) return null;
+  const off = (h) => h?.enabled === false || h?.redirect === false;
+  const committed = guardConfigAt(root, "HEAD");
+  if (off(rawGuardConfig(root).hook) && (!committed || off(committed.hook))) return null;
+  const prefix = spawnSync("git", ["rev-parse", "--show-prefix"], { cwd: input.cwd || process.cwd(), encoding: "utf8" });
+  if (prefix.status !== 0) return null;
+  const jobs = coveringJobs(command, loadProject(root), root, prefix.stdout.trim());
+  if (!jobs.length) return null;
+  const raw = tool === "PowerShell" ? "$env:QUIETLOOP_RAW=1; <command>" : "QUIETLOOP_RAW=1 <command>";
+  return {
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason: `quietloop: nothing was run. This repo's checks cover that command, so run \`quietloop run ${jobs.join(" ")}\` instead: it skips what already passed and prints only failures. Run any other part of your command separately. If you need the raw command: ${raw}`
+    }
+  };
+}
 var binPath2 = () => binPath().replace(/\\/g, "/");
 var defaultSettingsPath = () => path.join(homedir(), ".claude", "settings.json");
 function readSettings(file) {
@@ -168,6 +194,7 @@ function installHooks(file = defaultSettingsPath()) {
   settings.hooks ??= {};
   settings.hooks.UserPromptSubmit = [...withoutOurs(settings.hooks.UserPromptSubmit), { hooks: [{ type: "command", command: cmd("turn-start"), timeout: 30 }] }];
   settings.hooks.Stop = [...withoutOurs(settings.hooks.Stop), { hooks: [{ type: "command", command: cmd("stop"), timeout: 900 }] }];
+  settings.hooks.PreToolUse = [...withoutOurs(settings.hooks.PreToolUse), { matcher: "Bash|PowerShell", hooks: [{ type: "command", command: cmd("pre-command"), timeout: 30 }] }];
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify(settings, null, 2) + "\n");
   return file;
@@ -175,7 +202,7 @@ function installHooks(file = defaultSettingsPath()) {
 function uninstallHooks(file = defaultSettingsPath()) {
   if (!existsSync(file)) return file;
   const settings = readSettings(file);
-  for (const ev of ["UserPromptSubmit", "Stop"]) {
+  for (const ev of ["UserPromptSubmit", "Stop", "PreToolUse"]) {
     const hooks = settings.hooks;
     if (!hooks?.[ev]) continue;
     const rest = withoutOurs(hooks[ev]);
@@ -198,6 +225,7 @@ export {
   MAX_ROUNDS,
   turnStart,
   stop,
+  preCommand,
   defaultSettingsPath,
   installHooks,
   uninstallHooks,

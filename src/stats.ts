@@ -48,13 +48,13 @@ export function readEvents(sinceMs: number): StatEvent[] {
 }
 
 // A check command run without quietloop. `(?![\w:-])` keeps npm scripts such as test:e2e or test:journey out (E2E is not a quietloop gate).
-const RAW = /\b(npm run (verify|test|lint|build|type-?check|test:integration|test:component)(?![\w:-])|npx (vitest|tsc|eslint)\b|tsc --noEmit|pytest\b|ruff (check|format))/;
+const RAW = /\b(npm (test|t)(?![\w:-])|npm run (verify|test|lint|build|type-?check|test:integration|test:component)(?![\w:-])|npx (vitest|tsc|eslint)\b|tsc --noEmit|pytest\b|ruff (check|format))/;
 const TEST_RUNNER = /\b(vitest|pytest|jest)\b|\bnpm (run )?test(:\w+)? --/;
 // A path or test id: what makes a test run a single-file run (a test-writing loop, not a full gate).
 const TEST_TARGET = /^(?!-)(\S*[/\\]\S*|\S+\.(test|spec)\.[cm]?[jt]sx?|\S*test_\w*\.py|\S+_test\.py|\S+::\S+)$/;
 
 /** Drop text that is not run: heredoc bodies, quoted strings, redirection targets. */
-function runnableText(cmd: string): string {
+export function runnableText(cmd: string): string {
   return cmd
     .replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2(?=\s*(\n|$|\)))/g, "<<_")
     .replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, '""')

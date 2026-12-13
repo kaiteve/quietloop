@@ -11,7 +11,7 @@ import { logCommand } from "./log.js";
 import { buildReport, buildEfficiencyReport, efficiencyReport } from "./stats.js";
 import { savings, savingsText, savingsHtml } from "./savings.js";
 import { telemetryStatus, setTelemetry, flush } from "./telemetry.js";
-import { turnStart, stop, installHooks, uninstallHooks, hooksInstalled, defaultSettingsPath } from "./hook.js";
+import { turnStart, stop, preCommand, installHooks, uninstallHooks, hooksInstalled, defaultSettingsPath } from "./hook.js";
 import { detectCommand, policyCommand, runsCommand, statusCommand, validateCommand, workflowsCommand } from "./commands.js";
 import { packageRoot, VERSION } from "./meta.js";
 
@@ -115,6 +115,10 @@ if (cmd === "--help" || cmd === "-h" || cmd === "help") {
   // Called by Claude Code. Never fail the agent because of quietloop itself.
   try {
     if (args[1] === "turn-start") turnStart();
+    else if (args[1] === "pre-command") {
+      const res = preCommand();
+      if (res) process.stdout.write(JSON.stringify(res));
+    }
     else if (args[1] === "stop") {
       const res = await stop();
       if (res) process.stdout.write(JSON.stringify(res));
@@ -127,7 +131,7 @@ if (cmd === "--help" || cmd === "-h" || cmd === "help") {
   const sub = args[1] ?? "status";
   const file = opt("--settings") ?? defaultSettingsPath();
   try {
-    if (sub === "install") console.log(`Auto-check installed in ${installHooks(file)}. Claude Code runs quietloop when it finishes a turn that changed code.`);
+    if (sub === "install") console.log(`Auto-check installed in ${installHooks(file)}. Claude Code runs quietloop when it finishes a turn that changed code, and is pointed to quietloop when it runs a covered check directly.`);
     else if (sub === "uninstall") console.log(`Auto-check removed from ${uninstallHooks(file)}.`);
     else if (sub === "status") console.log(`Auto-check is ${hooksInstalled(file) ? "installed" : "not installed"} (${file}).`);
     else { console.error("Use: quietloop hooks install | uninstall | status"); process.exit(2); }

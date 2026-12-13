@@ -6,18 +6,20 @@ import {
   defaultSettingsPath,
   hooksInstalled,
   installHooks,
+  preCommand,
   stop,
   turnStart,
   uninstallHooks
-} from "./chunks/chunk-2HLDAVUN.js";
-import "./chunks/chunk-PLWV3ONC.js";
-import "./chunks/chunk-GS6KEWLP.js";
-import "./chunks/chunk-ITENXRZW.js";
-import "./chunks/chunk-FLRTOQMF.js";
+} from "./chunks/chunk-CSVUITQN.js";
+import "./chunks/chunk-J4OXG6GR.js";
+import "./chunks/chunk-B2552KUO.js";
+import "./chunks/chunk-IX7Z6BLN.js";
+import "./chunks/chunk-D4C2NDFY.js";
+import "./chunks/chunk-TTNSGECM.js";
 import "./chunks/chunk-4OCOIXKQ.js";
-import "./chunks/chunk-VWCO4LCE.js";
+import "./chunks/chunk-V3I2M5OU.js";
 import "./chunks/chunk-DAJZEA5C.js";
-import "./chunks/chunk-37JCYJEE.js";
+import "./chunks/chunk-OGJV5YGZ.js";
 import "./chunks/chunk-TH7KZZHK.js";
 import "./chunks/chunk-GMOJHUS6.js";
 import "./chunks/chunk-XA3Q4OAU.js";
@@ -29,6 +31,7 @@ export {
   defaultSettingsPath,
   hooksInstalled,
   installHooks,
+  preCommand,
   stop,
   turnStart,
   uninstallHooks

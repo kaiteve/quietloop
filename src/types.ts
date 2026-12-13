@@ -51,6 +51,7 @@ export interface HookConfig {
   enabled?: boolean;
   profile?: string;
   changed?: boolean;
+  redirect?: boolean;
 }
 
 export interface Project {

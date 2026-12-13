@@ -69,7 +69,7 @@ Then connect your agent:
 ```bash
 quietloop init --agents        # any agent: adds a short rules block to AGENTS.md
 quietloop install-skill        # Claude Code: teaches it how to use quietloop
-quietloop hooks install        # Claude Code: runs the checks when a turn finishes
+quietloop hooks install        # Claude Code: checks when a turn finishes, and points raw test commands here
 ```
 
 `init` also adds `.claude/state/` (cache, logs and run journal) to `.gitignore`. Review the generated `inputs` and `reviewTriggers` so they fit your repository.
@@ -420,7 +420,7 @@ Run `npx quietloop ci` (default workflow `full`, `--base <ref>` for the guard, `
 |---|---|
 | Any agent | `quietloop init --agents` adds a short, marked rules block to `AGENTS.md` (and to `CLAUDE.md` when it does not import `AGENTS.md`). Re-running updates only that block. |
 | MCP clients | Register `quietloop mcp` as a stdio server, for example in `.mcp.json`: `{ "mcpServers": { "quietloop": { "command": "quietloop", "args": ["mcp"] } } }` |
-| Claude Code | `quietloop install-skill`, and optionally `quietloop hooks install`, which runs the checks when Claude finishes a turn that changed code and sends failures back to it (at most three rounds). |
+| Claude Code | `quietloop install-skill`, and optionally `quietloop hooks install`, which runs the checks when Claude finishes a turn that changed code and sends failures back to it (at most three rounds), and stops a raw command such as `npm test` that a job already covers, naming the `quietloop run` command instead (`QUIETLOOP_RAW=1` in front lets it through). |
 
 **MCP tools:** `run_checks`, `run_workflow` (both take `detail`: `compact`, `standard`, `detailed`, `full`), `get_job_log`, `detect_project`, `list_workflows`, `validate_workflow`, `get_execution_status`, `get_execution_report`, `guard`, `receipt`, `verify_receipt` and `review_scope`. Each call runs the quietloop CLI with a fixed argument list and no shell, and every argument is validated. By design, no tool can pin the policy, import a claimed result, edit the configuration, skip a mandatory job or deploy.
 
@@ -441,7 +441,7 @@ Run `npx quietloop ci` (default workflow `full`, `--base <ref>` for the guard, `
 | `quietloop import <job> --junit <file> [--note <text>]` | Record a result run elsewhere, as a claim |
 | `quietloop review-scope [--base <ref>]` · `quietloop review-done` | Prepare a review diff and say whether a review is needed · mark the code as reviewed |
 | `quietloop ci [<workflow>] [--base <ref>] [--out <dir>]` | Run in CI and write the receipt files |
-| `quietloop hooks install\|uninstall\|status` | Manage the Claude Code auto-check |
+| `quietloop hooks install\|uninstall\|status` | Manage the Claude Code hooks |
 | `quietloop mcp` · `quietloop install-skill` | Start the MCP server · install the Claude Code skill |
 | `quietloop report [--days N] [--efficiency] [--json]` · `quietloop telemetry on\|off\|status` | Local savings report (`--efficiency`: output reduction, estimated tokens avoided, cache hit rate, compared with the previous period) · anonymous usage statistics |
 | `quietloop savings [--days N] [--json] [--html] [--out <file>]` | What was saved per process and project, and what would have been used without quietloop |

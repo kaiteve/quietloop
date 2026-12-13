@@ -13,8 +13,9 @@ import {
   readEvents,
   readMeta,
   record,
+  runnableText,
   writeMeta
-} from "./chunks/chunk-VWCO4LCE.js";
+} from "./chunks/chunk-V3I2M5OU.js";
 import "./chunks/chunk-QHVJNB3N.js";
 export {
   CHARS_PER_TOKEN,
@@ -28,5 +29,6 @@ export {
   readEvents,
   readMeta,
   record,
+  runnableText,
   writeMeta
 };

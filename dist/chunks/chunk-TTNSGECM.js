@@ -9,7 +9,7 @@ import {
   home,
   readMeta,
   writeMeta
-} from "./chunk-VWCO4LCE.js";
+} from "./chunk-V3I2M5OU.js";
 
 // src/telemetry.ts
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";

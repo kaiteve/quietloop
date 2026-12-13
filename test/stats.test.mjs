@@ -117,3 +117,11 @@ test("report command prints and writes a file", () => {
   assert.ok(existsSync(out));
   assert.equal(spawnSync(process.execPath, [BIN, "report", "--days", "x"], { env, encoding: "utf8" }).status, 2);
 });
+
+test("classifyCommand: npm test without run is a raw check too", () => {
+  const c = stats.classifyCommand;
+  assert.equal(c("npm test"), "raw");
+  assert.equal(c("cd app && npm test 2>&1 | tail -5"), "raw");
+  assert.equal(c("npm test -- src/a.test.ts"), "targeted");
+  assert.equal(c("npm test:e2e"), null);
+});

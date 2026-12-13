@@ -64,7 +64,7 @@ hook:
 | `keyCommands` | no | Commands whose output joins every cache key (for example a tool version). A string runs in the shell; a list runs without one. |
 | `reviewTriggers` | no | Globs that make `quietloop review-scope` say a review is needed. |
 | `guard` | no | Tamper guard: `enabled`, `block` (findings fail the run), `allow` (finding ids, optionally `id:glob`), `tests` (globs of test files). Edits to these settings can only make the guard stricter until they are merged, or until a person pins the policy. |
-| `hook` | no | Claude Code auto-check: `enabled`, `profile` (workflow), `changed`. Turning it off takes effect from the next turn after it is committed. |
+| `hook` | no | Claude Code auto-check: `enabled`, `profile` (workflow), `changed`, `redirect` (`false` lets raw check commands run without being pointed to quietloop). Turning it off takes effect from the next turn after it is committed. |
 
 Names (jobs, workflows) use letters, digits and `_ . : @ / -`, start with a letter or digit, and are at most 80 characters. A name can't start with `-`, so it can never be read as an option.
 

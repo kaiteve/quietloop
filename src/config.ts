@@ -50,7 +50,7 @@ const GuardSchema = z.object({
   tests: Globs.optional(),
   block: z.boolean().optional(),
 }).strict();
-const HookSchema = z.object({ enabled: z.boolean().optional(), profile: Name.optional(), changed: z.boolean().optional() }).strict();
+const HookSchema = z.object({ enabled: z.boolean().optional(), profile: Name.optional(), changed: z.boolean().optional(), redirect: z.boolean().optional() }).strict();
 
 // Environment variable names for the cache key (a changed value re-runs the checks; the value itself is never stored or shown).
 const EnvVars = z.array(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/, "an environment variable name")).max(30);

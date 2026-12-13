@@ -5,6 +5,8 @@
 //                      at most 3 rounds; then it stops and tells you. Unchanged code → no-op.
 //                      Tamper guard: findings that are new this turn (a deleted test, a skipped test,
 //                      a silenced check...) block once; the agent must explain them, then may finish.
+//   PreToolUse       → `quietloop hook pre-command`: a raw check command that a job covers is stopped before it
+//                      runs, with the quietloop command to use. QUIETLOOP_RAW=1 in front lets it through.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
@@ -13,10 +15,12 @@ import { check, hasState, loadState, saveState, snapshot, repoRoot } from "./gat
 import { configExists, guardConfigAt, loadProject, rawGuardConfig } from "./config.js";
 import { guard, formatFinding } from "./guard.js";
 import { guardSettings } from "./guard-base.js";
+import { coveringJobs } from "./redirect.js";
 import { binPath as packageBin } from "./meta.js";
-import type { SessionState, State } from "./types.js";
+import type { HookConfig, SessionState, State } from "./types.js";
 
-interface HookInput { cwd?: string; session_id?: string }
+interface HookInput { cwd?: string; session_id?: string; tool_name?: string; tool_input?: { command?: unknown } }
+export type DenyOutput = { hookSpecificOutput: { hookEventName: "PreToolUse"; permissionDecision: "deny"; permissionDecisionReason: string } } | null;
 export type HookOutput = { decision: "block"; reason: string } | { systemMessage: string } | null;
 interface HookEntry { type?: string; command?: string; timeout?: number }
 interface HookGroup { matcher?: string; hooks?: HookEntry[] }
@@ -144,6 +148,32 @@ export async function stop(input: HookInput = readStdin()): Promise<HookOutput> 
   };
 }
 
+/** Returns the JSON that stops a raw check command before it runs, or null to let it run. */
+export function preCommand(input: HookInput = readStdin()): DenyOutput {
+  const command = input.tool_input?.command;
+  const tool = input.tool_name;
+  if ((tool !== "Bash" && tool !== "PowerShell") || typeof command !== "string") return null;
+  if (!/\b(npm|npx|tsc|vitest|jest|eslint|pytest|ruff)\b/.test(command)) return null; // cheap: most commands stop here
+  const root = rootFor(input.cwd);
+  if (!root || !configExists(root)) return null;
+  // As with the auto-check, switching it off counts once that is committed.
+  const off = (h: HookConfig | undefined): boolean => h?.enabled === false || h?.redirect === false;
+  const committed = guardConfigAt(root, "HEAD");
+  if (off(rawGuardConfig(root).hook) && (!committed || off(committed.hook))) return null;
+  const prefix = spawnSync("git", ["rev-parse", "--show-prefix"], { cwd: input.cwd || process.cwd(), encoding: "utf8" });
+  if (prefix.status !== 0) return null;
+  const jobs = coveringJobs(command, loadProject(root), root, prefix.stdout.trim());
+  if (!jobs.length) return null;
+  const raw = tool === "PowerShell" ? "$env:QUIETLOOP_RAW=1; <command>" : "QUIETLOOP_RAW=1 <command>";
+  return {
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason: `quietloop: nothing was run. This repo's checks cover that command, so run \`quietloop run ${jobs.join(" ")}\` instead: it skips what already passed and prints only failures. Run any other part of your command separately. If you need the raw command: ${raw}`,
+    },
+  };
+}
+
 const binPath = (): string => packageBin().replace(/\\/g, "/");
 export const defaultSettingsPath = (): string => path.join(homedir(), ".claude", "settings.json");
 
@@ -159,13 +189,14 @@ function withoutOurs(list: HookGroup[] | undefined): HookGroup[] {
     .filter((g) => g.hooks.length > 0);
 }
 
-/** Adds (or refreshes) the two hooks in a Claude Code settings file, keeping everything else. */
+/** Adds (or refreshes) the three hooks in a Claude Code settings file, keeping everything else. */
 export function installHooks(file: string = defaultSettingsPath()): string {
   const settings = readSettings(file);
   const cmd = (sub: string): string => `node "${binPath()}" hook ${sub}`;
   settings.hooks ??= {};
   settings.hooks.UserPromptSubmit = [...withoutOurs(settings.hooks.UserPromptSubmit), { hooks: [{ type: "command", command: cmd("turn-start"), timeout: 30 }] }];
   settings.hooks.Stop = [...withoutOurs(settings.hooks.Stop), { hooks: [{ type: "command", command: cmd("stop"), timeout: 900 }] }];
+  settings.hooks.PreToolUse = [...withoutOurs(settings.hooks.PreToolUse), { matcher: "Bash|PowerShell", hooks: [{ type: "command", command: cmd("pre-command"), timeout: 30 }] }];
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify(settings, null, 2) + "\n");
   return file;
@@ -174,7 +205,7 @@ export function installHooks(file: string = defaultSettingsPath()): string {
 export function uninstallHooks(file: string = defaultSettingsPath()): string {
   if (!existsSync(file)) return file;
   const settings = readSettings(file);
-  for (const ev of ["UserPromptSubmit", "Stop"]) {
+  for (const ev of ["UserPromptSubmit", "Stop", "PreToolUse"]) {
     const hooks = settings.hooks;
     if (!hooks?.[ev]) continue;
     const rest = withoutOurs(hooks[ev]);

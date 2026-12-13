@@ -7384,7 +7384,7 @@ var GuardSchema = external_exports.object({
   tests: Globs.optional(),
   block: external_exports.boolean().optional()
 }).strict();
-var HookSchema = external_exports.object({ enabled: external_exports.boolean().optional(), profile: Name.optional(), changed: external_exports.boolean().optional() }).strict();
+var HookSchema = external_exports.object({ enabled: external_exports.boolean().optional(), profile: Name.optional(), changed: external_exports.boolean().optional(), redirect: external_exports.boolean().optional() }).strict();
 var EnvVars = external_exports.array(external_exports.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/, "an environment variable name")).max(30);
 var LegacyGate = external_exports.union([
   Command,
