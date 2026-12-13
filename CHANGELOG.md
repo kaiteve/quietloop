@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.2
+
+- **Published from GitHub Actions.** The first release through npm trusted publishing, so the package carries provenance and no npm token is involved. The code is the same as 0.13.1.
+
 ## 0.13.1
 
 - **`quietloop init` no longer writes a config that is never read.** In a repo with `quietloop.yml`, `init` and `init --agents` also wrote `.claude/gates.json`, which `quietloop.yml` takes priority over. They now leave it out; `--force` still writes it.
