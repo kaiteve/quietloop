@@ -93,3 +93,49 @@ test("an AI agent cannot approve (pin) a changed check config", () => {
     assert.match(cli(dir, ["policy"]).stdout + cli(dir, ["policy"]).stderr, /Not pinned/, "nothing was pinned");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+// A check that rewrites committed build output changes the code while it runs, so its pass is for the code before.
+const runsOf = (dir) => readFileSync(path.join(dir, ".claude", "state", "runs.txt"), "utf8").length;
+function builtRepo(build) {
+  const dir = repo({ test: "node build.cjs" });
+  writeFileSync(path.join(dir, "build.cjs"), `const fs = require("node:fs");
+fs.mkdirSync("dist", { recursive: true });
+fs.appendFileSync(".claude/state/runs.txt", "x");
+fs.writeFileSync("dist/a.js", ${build});
+`);
+  return dir;
+}
+
+test("a check that rebuilds committed output is run again, so one command ends verified", () => {
+  const dir = builtRepo(`fs.readFileSync("src/a.ts", "utf8")`);
+  try {
+    const run = cli(dir, ["full"]);
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    assert.match(run.stdout, /files changed while the checks ran .*dist\/a\.js/);
+    assert.equal(runsOf(dir), 2, "once, then once more on the rebuilt code");
+    assert.equal(cli(dir, ["receipt"]).status, 0, "the receipt covers the code as it is now");
+    cli(dir, ["full"]);
+    assert.equal(runsOf(dir), 2, "nothing changed since: cached");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("output that differs on every run: one rerun only, and the run says it can't be verified", () => {
+  const dir = builtRepo(`String(process.hrtime.bigint())`);
+  try {
+    const run = cli(dir, ["full"]);
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    assert.equal(runsOf(dir), 2, "no loop");
+    assert.match(run.stdout, /still changing .*not verified/);
+    assert.equal(cli(dir, ["receipt"]).status, 1);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("--json stays one document when checks are run again", () => {
+  const dir = builtRepo(`fs.readFileSync("src/a.ts", "utf8")`);
+  try {
+    const run = cli(dir, ["full", "--json"]);
+    const json = JSON.parse(run.stdout);
+    assert.equal(json.result, "pass");
+    assert.equal(json.tree, JSON.parse(cli(dir, ["receipt", "--json"]).stdout).code.tree, "reports the code the last run checked");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

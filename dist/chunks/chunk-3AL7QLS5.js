@@ -538,10 +538,34 @@ async function check(root, opts, out = (l) => console.log(l)) {
   if (interrupted.length) say(`NOTE: ${interrupted.length} earlier run(s) ended without finishing (INTERRUPTED): quietloop status ${interrupted[0]}`);
   const release = await acquireLock(sDir, (pid) => say(`QUEUED: waiting for another quietloop run in this repo (pid ${pid})`));
   try {
-    return await runChecks(root, project, opts, steps, names, say, out, shown);
+    const held = [];
+    const first = await runChecks(root, project, opts, steps, names, say, opts.json ? (l) => held.push(l) : out, shown);
+    const moved = !opts.changed && first.ok ? movedInputs(root, project, first) : null;
+    if (!moved) {
+      held.forEach(out);
+      return first;
+    }
+    if (opts.json) shown.total = 0;
+    say(`NOTE: files changed while the checks ran (${moved.files}). Running ${moved.jobs.join(", ")} again on the current code.`);
+    const second = await runChecks(root, project, { ...opts, force: false }, steps, names, say, out, shown);
+    const still = second.ok ? movedInputs(root, project, second) : null;
+    if (still) say(`NOTE: files are still changing on every run (${still.files}), so ${still.jobs.join(", ")} is not verified on this code. Add generated files to .gitignore or make the output the same each time.`);
+    return second;
   } finally {
     release();
   }
+}
+function movedInputs(root, project, run) {
+  const after = snapshot(root);
+  if (after.tree === run.snap.tree) return null;
+  const jobs = run.json.gates.map((g) => g.name).filter((name) => {
+    const job = project.jobs[name];
+    return !job.optional && jobKey(root, project, job, run.snap).key !== jobKey(root, project, job, after).key;
+  });
+  if (!jobs.length) return null;
+  const changed = [.../* @__PURE__ */ new Set([...run.snap.files.keys(), ...after.files.keys()])].filter((f) => run.snap.files.get(f) !== after.files.get(f)).sort();
+  const files = `${changed.slice(0, 3).join(", ")}${changed.length > 3 ? ` and ${changed.length - 3} more` : ""}`;
+  return { jobs, files };
 }
 async function runChecks(root, project, opts, steps, names, say, out, shown) {
   maybeWeeklyReport();
@@ -561,7 +585,7 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
     journal.write({ type: "run-end", state: "BLOCKED", note: "check policy does not match the pin" });
     const json2 = { result: "fail", run: { id: journal.id, state: "BLOCKED" }, gates: [], notRun: names, tamper: [], ...jsonBase };
     if (opts.json) out(JSON.stringify(json2, null, 2));
-    return { ok: false, json: json2 };
+    return { ok: false, json: json2, snap };
   }
   const changed = opts.changed ? changedFiles(root) : null;
   const pad = Math.max(...names.map((n) => n.length));
@@ -757,7 +781,7 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
   record({ kind: "run", repo, profile: json.profile, mode, forced: opts.force, result, shownChars: Math.max(0, shown.total - gateShown) });
   track({ kind: "run", result, pass: tot.pass, fail: tot.fail, skip: tot.skip, secsRun: tot.secsRun, secsSaved: tot.secsSaved, rawChars: tot.rawChars, shownChars: shown.total });
   flushInBackground();
-  return { ok, json };
+  return { ok, json, snap };
 }
 function writeResultFile(json) {
   const file = process.env.QUIETLOOP_MCP === "1" ? process.env.QUIETLOOP_RESULT_FILE : void 0;

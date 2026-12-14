@@ -323,7 +323,7 @@ Workflow: full (`7a01c3d9e2f4`) · config quietloop.yml · policy pinned and mat
 Tamper guard vs origin/main (26de3d4e): no deleted or skipped tests, removed or weakened assertions, silenced checks or weakened settings.
 ```
 
-`quietloop receipt` lists each job of the `full` workflow (or `--workflow <name>`) and whether it passed on **exactly** the current code, uncommitted changes included. A job that passed before the code changed shows as "not run".
+`quietloop receipt` lists each job of the `full` workflow (or `--workflow <name>`) and whether it passed on **exactly** the current code, uncommitted changes included. A job that passed before the code changed shows as "not run". If a run itself changes a job's inputs (a build that rewrites committed output), the jobs affected are run once more, so one command ends on the current code; `--changed` runs don't do this.
 
 **Evidence.** Each result is either *observed* (quietloop ran the process itself and recorded its exit code, output digest, test counts and duration) or *claimed* (reported with `quietloop import <job> --junit <report.xml>`, for example from an E2E run on a device lab).
 
