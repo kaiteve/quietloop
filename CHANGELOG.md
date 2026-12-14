@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **`quietloop digest`: the distinct failures of a CI log.** Reads a GitHub Actions run through `gh` (`--gh`, `--branch`, `--pr`) or any log from a file or pipe. The same error across jobs or formats is one entry with its line number; `quietloop log ci-<job-id>` shows the lines around it. A run that is still going or cancelled is never reported as passed. New MCP tool `ci_digest`. Receipts are unchanged.
+
 ## 0.13.3
 
 - **A run that changes its own inputs no longer ends unverified.** A check that rebuilt committed output (or an edit made during the run) left `RESULT: PASS` but a receipt saying "not run on this code". The affected jobs now run once more on the current code. If the files still differ afterwards, the run says so. `--changed` runs are not rerun.

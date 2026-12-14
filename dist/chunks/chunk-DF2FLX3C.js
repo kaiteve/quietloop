@@ -2,6 +2,14 @@
 import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
+  Journal,
+  acquireLock,
+  markInterrupted
+} from "./chunk-UPTXPPCE.js";
+import {
+  runGraph
+} from "./chunk-3SKJPCH2.js";
+import {
   blocks,
   findBase,
   guardSettings,
@@ -20,11 +28,6 @@ import {
   record
 } from "./chunk-P7MH6BNB.js";
 import {
-  Journal,
-  acquireLock,
-  markInterrupted
-} from "./chunk-UPTXPPCE.js";
-import {
   loadProject
 } from "./chunk-4K76FPB6.js";
 import {
@@ -35,9 +38,6 @@ import {
   cleanText,
   hiddenNote
 } from "./chunk-SRDGN365.js";
-import {
-  runGraph
-} from "./chunk-3SKJPCH2.js";
 import {
   ExecError,
   redact,
@@ -1165,6 +1165,8 @@ export {
   treeHash,
   globToRegExp,
   matcher,
+  ERROR_PATTERNS,
+  NOISE,
   extractErrors,
   formatFailures,
   stateDir,

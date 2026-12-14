@@ -7,7 +7,7 @@ import {
   detailOf,
   handle,
   serve
-} from "./chunks/chunk-I6IB5HFX.js";
+} from "./chunks/chunk-MWFYKWXB.js";
 import "./chunks/chunk-CNMQ22FA.js";
 import "./chunks/chunk-OD5TJCPW.js";
 import "./chunks/chunk-P7MH6BNB.js";

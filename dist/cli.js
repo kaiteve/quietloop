@@ -2,14 +2,17 @@
 import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
-  serve
-} from "./chunks/chunk-I6IB5HFX.js";
-import "./chunks/chunk-CNMQ22FA.js";
-import {
   savings,
   savingsHtml,
   savingsText
 } from "./chunks/chunk-B6ZBXJCW.js";
+import {
+  logCommand
+} from "./chunks/chunk-QLCVRVRH.js";
+import {
+  serve
+} from "./chunks/chunk-MWFYKWXB.js";
+import "./chunks/chunk-CNMQ22FA.js";
 import {
   defaultSettingsPath,
   hooksInstalled,
@@ -18,23 +21,20 @@ import {
   stop,
   turnStart,
   uninstallHooks
-} from "./chunks/chunk-5CHWY2DE.js";
+} from "./chunks/chunk-333Z6JFL.js";
 import "./chunks/chunk-VJPQKPMM.js";
 import {
   init
 } from "./chunks/chunk-4YAZZ6K3.js";
-import {
-  logCommand
-} from "./chunks/chunk-HCW7VHOI.js";
 import "./chunks/chunk-MWNMF6XW.js";
 import {
   ciCommand
-} from "./chunks/chunk-SMNIOJU6.js";
+} from "./chunks/chunk-3ICSV4IA.js";
 import {
   importCommand,
   receiptCommand,
   verifyReceiptCommand
-} from "./chunks/chunk-FIDUJIHD.js";
+} from "./chunks/chunk-3JUVEK5W.js";
 import {
   detectCommand,
   policyCommand,
@@ -42,8 +42,12 @@ import {
   statusCommand,
   validateCommand,
   workflowsCommand
-} from "./chunks/chunk-5V3R52AZ.js";
-import "./chunks/chunk-UQBZPNYR.js";
+} from "./chunks/chunk-77WN7NYM.js";
+import "./chunks/chunk-7H7IEGTI.js";
+import {
+  digestCommand
+} from "./chunks/chunk-ZS47QJQ3.js";
+import "./chunks/chunk-EVQHJ22N.js";
 import {
   guardCommand,
   repoRoot,
@@ -51,7 +55,9 @@ import {
   reviewScope,
   runGates,
   why
-} from "./chunks/chunk-F5QABQHW.js";
+} from "./chunks/chunk-DF2FLX3C.js";
+import "./chunks/chunk-UPTXPPCE.js";
+import "./chunks/chunk-3SKJPCH2.js";
 import "./chunks/chunk-IENUN7I5.js";
 import "./chunks/chunk-WNMAJIKC.js";
 import {
@@ -68,12 +74,11 @@ import {
   buildReport,
   efficiencyReport
 } from "./chunks/chunk-P7MH6BNB.js";
-import "./chunks/chunk-UPTXPPCE.js";
 import "./chunks/chunk-4K76FPB6.js";
 import "./chunks/chunk-UCK77BYS.js";
 import "./chunks/chunk-JJEO7WLK.js";
+import "./chunks/chunk-PSOR4JOZ.js";
 import "./chunks/chunk-SRDGN365.js";
-import "./chunks/chunk-3SKJPCH2.js";
 import "./chunks/chunk-JGCIJYY3.js";
 import "./chunks/chunk-SJLXL6FO.js";
 
@@ -98,6 +103,13 @@ Running checks
   quietloop log <job> [--grep <text>] [--lines a-b] [--tail n] [--max n] [--context n] [--json]
                                                a bounded slice of a job's full log (default 60 lines, at most 400)
   quietloop runs [--json]                      recent runs, newest first
+
+CI failures
+  quietloop digest --gh [run-id] | --branch <name> | --pr <number>
+                                               the distinct failures of a GitHub Actions run (needs gh)
+  quietloop digest <file|->                    the same for any CI log from a file or pipe
+      --json           machine-readable result
+      --max-lines N    lines to show (default 40)
 
 Config and policy
   quietloop init [--yaml] [--force] [--agents] create the config from package.json / pyproject
@@ -224,6 +236,19 @@ if (cmd === "--help" || cmd === "-h" || cmd === "help") {
   mkdirSync(dest, { recursive: true });
   copyFileSync(path.join(packageRoot(), "skill", "SKILL.md"), path.join(dest, "SKILL.md"));
   console.log(`Installed skill to ${dest}`);
+} else if (cmd === "digest") {
+  let root = null;
+  try {
+    root = repoRoot();
+  } catch {
+    root = null;
+  }
+  try {
+    process.exitCode = await digestCommand(root, args.slice(1));
+  } catch (e) {
+    console.error(errMsg(e));
+    process.exitCode = 2;
+  }
 } else {
   const root = repoRoot();
   const rest = args.slice(1);

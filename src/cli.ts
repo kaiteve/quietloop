@@ -7,6 +7,7 @@ import { guardCommand } from "./guard.js";
 import { receiptCommand, verifyReceiptCommand, importCommand } from "./receipt.js";
 import { ciCommand } from "./ci.js";
 import { serve } from "./mcp.js";
+import { digestCommand } from "./digest.js";
 import { logCommand } from "./log.js";
 import { buildReport, buildEfficiencyReport, efficiencyReport } from "./stats.js";
 import { savings, savingsText, savingsHtml } from "./savings.js";
@@ -32,6 +33,13 @@ Running checks
   quietloop log <job> [--grep <text>] [--lines a-b] [--tail n] [--max n] [--context n] [--json]
                                                a bounded slice of a job's full log (default 60 lines, at most 400)
   quietloop runs [--json]                      recent runs, newest first
+
+CI failures
+  quietloop digest --gh [run-id] | --branch <name> | --pr <number>
+                                               the distinct failures of a GitHub Actions run (needs gh)
+  quietloop digest <file|->                    the same for any CI log from a file or pipe
+      --json           machine-readable result
+      --max-lines N    lines to show (default 40)
 
 Config and policy
   quietloop init [--yaml] [--force] [--agents] create the config from package.json / pyproject
@@ -146,6 +154,16 @@ if (cmd === "--help" || cmd === "-h" || cmd === "help") {
   mkdirSync(dest, { recursive: true });
   copyFileSync(path.join(packageRoot(), "skill", "SKILL.md"), path.join(dest, "SKILL.md"));
   console.log(`Installed skill to ${dest}`);
+} else if (cmd === "digest") {
+  // Works outside a git repository too: a log can be read from anywhere.
+  let root: string | null = null;
+  try { root = repoRoot(); } catch { root = null; }
+  try {
+    process.exitCode = await digestCommand(root, args.slice(1));
+  } catch (e) {
+    console.error(errMsg(e));
+    process.exitCode = 2;
+  }
 } else {
   const root = repoRoot();
   const rest = args.slice(1);

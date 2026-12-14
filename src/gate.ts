@@ -106,7 +106,7 @@ export function matcher(globs?: string[]): (p: string) => boolean {
   return (p) => includes.some((re) => re.test(p)) && !exc.some((re) => re.test(p));
 }
 
-const ERROR_PATTERNS = [
+export const ERROR_PATTERNS = [
   /error TS\d+/,                       // tsc
   /^\s*\d+:\d+\s+error\b/,             // eslint
   /^\S.*\.(?:[cm]?[jt]sx?|py)$/,       // eslint file header line (kept only if followed by errors; filtered below)
@@ -117,7 +117,7 @@ const ERROR_PATTERNS = [
   /Type error|Failed to compile|Module not found/, // next build
   /\berror (?:CS|VB|FS|MSB|NU|CA)\d+/, /^\s*Failed\s+\S/, /Assert\.\w+\(\) Failure|^\s*(?:Expected|Actual):/, // dotnet build / test
 ];
-const NOISE = [/^\s+at\s/, /^\s*❯\s.*node_modules/, /node:internal\//];
+export const NOISE = [/^\s+at\s/, /^\s*❯\s.*node_modules/, /node:internal\//];
 
 const TSC_LINE = /^(.+?)\((\d+),(\d+)\): (error TS\d+: .*)$/;
 const COLON_LINE = /^(.+?\.(?:[cm]?[jt]sx?|py)):(\d+):(\d+): (.*)$/;
