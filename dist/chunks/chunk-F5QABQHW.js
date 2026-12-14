@@ -1,4 +1,4 @@
-// quietloop 0.13.2: built from src/ by scripts/build.mjs. Do not edit; edit src/ and run npm run build.
+// quietloop 0.13.3: built from src/ by scripts/build.mjs. Do not edit; edit src/ and run npm run build.
 import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
@@ -6,44 +6,44 @@ import {
   findBase,
   guardSettings,
   namedBase
-} from "./chunk-N674BPSE.js";
+} from "./chunk-IENUN7I5.js";
 import {
   pinStatus,
   workflowFingerprint
-} from "./chunk-YLMSHARY.js";
+} from "./chunk-WNMAJIKC.js";
 import {
   flushInBackground,
   track
-} from "./chunk-KEA6LR6Y.js";
+} from "./chunk-5IZYWLEZ.js";
 import {
   maybeWeeklyReport,
   record
-} from "./chunk-E3WJM75I.js";
+} from "./chunk-P7MH6BNB.js";
 import {
   Journal,
   acquireLock,
   markInterrupted
-} from "./chunk-7HVB6HNB.js";
+} from "./chunk-UPTXPPCE.js";
 import {
   loadProject
-} from "./chunk-5G3BOFDO.js";
+} from "./chunk-4K76FPB6.js";
 import {
   adapterOptions,
   getAdapter
-} from "./chunk-3TVPL3LU.js";
+} from "./chunk-UCK77BYS.js";
 import {
   cleanText,
   hiddenNote
-} from "./chunk-HKRHM4HM.js";
+} from "./chunk-SRDGN365.js";
 import {
   runGraph
-} from "./chunk-M5GNOM6R.js";
+} from "./chunk-3SKJPCH2.js";
 import {
   ExecError,
   redact,
   resolveProgram,
   runProcess
-} from "./chunk-BDZLFUHA.js";
+} from "./chunk-JGCIJYY3.js";
 
 // src/guard.ts
 import { execFileSync } from "node:child_process";

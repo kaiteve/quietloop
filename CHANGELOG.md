@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.13.3
 
 - **A run that changes its own inputs no longer ends unverified.** A check that rebuilt committed output (or an edit made during the run) left `RESULT: PASS` but a receipt saying "not run on this code". The affected jobs now run once more on the current code. If the files still differ afterwards, the run says so. `--changed` runs are not rerun.
 
