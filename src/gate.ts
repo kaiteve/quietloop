@@ -7,6 +7,8 @@
 // State (gitignored): <repo>/.claude/state/{gates.json,logs/,reports/,runs/,review.diff}
 
 import { cleanText, hiddenNote } from "./display.js";
+import { ERROR_PATTERNS, NOISE } from "./patterns.js";
+import { advance, failureIds, stuckIn, stuckLines, type Stuck } from "./loop.js";
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -105,19 +107,6 @@ export function matcher(globs?: string[]): (p: string) => boolean {
   const includes = inc.length ? inc : [/^.*$/];
   return (p) => includes.some((re) => re.test(p)) && !exc.some((re) => re.test(p));
 }
-
-export const ERROR_PATTERNS = [
-  /error TS\d+/,                       // tsc
-  /^\s*\d+:\d+\s+error\b/,             // eslint
-  /^\S.*\.(?:[cm]?[jt]sx?|py)$/,       // eslint file header line (kept only if followed by errors; filtered below)
-  /\bFAIL\b/, /[×✗]/, /AssertionError/, /Error:/, /expected .* to /i, // vitest / node
-  /^FAILED\b/, /^E\s{2,}/, /^ERROR\b/,  // pytest / ruff / mypy
-  /: error:/,                          // mypy
-  /would be reformatted|^\s*--> \S/,   // ruff format / ruff check locations
-  /Type error|Failed to compile|Module not found/, // next build
-  /\berror (?:CS|VB|FS|MSB|NU|CA)\d+/, /^\s*Failed\s+\S/, /Assert\.\w+\(\) Failure|^\s*(?:Expected|Actual):/, // dotnet build / test
-];
-export const NOISE = [/^\s+at\s/, /^\s*❯\s.*node_modules/, /node:internal\//];
 
 const TSC_LINE = /^(.+?)\((\d+),(\d+)\): (error TS\d+: .*)$/;
 const COLON_LINE = /^(.+?\.(?:[cm]?[jt]sx?|py)):(\d+):(\d+): (.*)$/;
@@ -517,7 +506,7 @@ async function execJob(root: string, plan: JobPlan, signal: AbortSignal, logName
   if (result.cancelled || result.timedOut || result.spawnError) return { result, parsed: null, ok: false };
   const parsed = r.adapter.parse(ctx, r.options, { code: result.code, log: result.log, startedAt: result.startedAt });
   // The report is the tool's own word; what is shown from it is redacted like the log.
-  parsed.failures = parsed.failures.map((f) => ({ ...f, title: redact(f.title), message: f.message === undefined ? undefined : redact(f.message) }));
+  parsed.failures = parsed.failures.map((f) => ({ ...f, title: redact(f.title), message: f.message === undefined ? undefined : redact(f.message), detail: f.detail === undefined ? undefined : redact(f.detail) }));
   return { result, parsed, ok: result.ok && parsed.problems.length === 0 };
 }
 
@@ -564,6 +553,8 @@ export interface CheckJson {
   notRun: string[];
   tamper: Array<{ id: string; file: string; line: number | null; detail: string }>;
   policy: { state: string; fingerprint: string; expected: string | null };
+  /** Failures that have not moved across several versions of the code. */
+  stuck?: Stuck[];
   efficiency?: Efficiency;
 }
 
@@ -673,6 +664,7 @@ async function runChecks(
   for (let i = 1; i < steps.length; i++) for (const n of steps[i]) for (const prev of steps[i - 1]) if (prev !== n) deps.get(n)!.add(prev);
 
   const flakyJobs: string[] = [];
+  const stuck: Stuck[] = [];
   const runJob = async (name: string, attempt: number, signal: AbortSignal): Promise<JobOutcome & { retryable?: boolean }> => {
     const plan = plans.get(name)!;
     const job = plan.job;
@@ -720,6 +712,8 @@ async function runChecks(
       // Evidence for `quietloop receipt`: when this full check last passed on these exact inputs.
       if (!plan.slot.includes("@")) (state.proof ??= {})[name] = { key: plan.key, at: new Date().toISOString(), secs, flaky: flaky || undefined, cmd: plan.command, exit: r!.code, output: r!.output, tests, tool: plan.tool };
       delete state.failed[plan.slot];
+      // A pass ends the streak; a full pass also ends the changed-files one.
+      for (const slot of Object.keys(state.loop ?? {})) if (slot === plan.slot || (!plan.slot.includes("@") && slot.startsWith(`${name}@`))) delete state.loop![slot];
       saveState(root, state);
       const flakyNote = attempt > 1
         ? `  FLAKY: it failed on attempt ${attempt - 1} of this run and passed on a retry; don't change code for it; not cached, so it runs again next time`
@@ -749,6 +743,13 @@ async function runChecks(
       label = f.label;
     } else e = extractErrors(r ? r.log : `quietloop: ${x.error ?? "the job did not run"}`, opts.maxLines);
     failures.push({ name, e, label, line, secs, logChars, rel, optional: job.optional, tests, attempts: attempt });
+    // A run that could not finish says nothing about whether the failure moved.
+    if (plan.key && r && !r.timedOut && !x.error) {
+      const slot = advance(state.loop?.[plan.slot], failureIds(x.parsed, r.log), plan.key);
+      if (slot) (state.loop ??= {})[plan.slot] = slot;
+      else delete state.loop?.[plan.slot];
+      stuck.push(...stuckIn(slot).map((s) => ({ job: name, title: s.title, attempts: s.attempts })));
+    }
     journal.write({ type: "job-result", job: name, secs, tests, log: rel, optional: job.optional, failures: e.lines.slice(0, 20) });
     return { status: "failed", detail: how, retryable: false };
   };
@@ -775,6 +776,7 @@ async function runChecks(
     for (const l of f.e.lines) { say(l); shownChars += l.length + 1; }
     finishGate(f.name, "fail", { secs: f.secs, logChars: f.logChars, shownChars, log: f.rel, errors: f.e.lines, errorsTotal: f.e.total, errorsHidden: f.e.hidden, tests: f.tests, optional: f.optional || undefined, attempts: f.attempts, state: "FAILED" });
   }
+  for (const l of stuckLines(stuck)) say(l);
   const ran = new Set(results.map((r) => r.name));
   const notRun = names.filter((n) => !ran.has(n));
   if (notRun.length) say(`(not run: ${notRun.join(", ")})`);
@@ -824,6 +826,7 @@ async function runChecks(
       .map(({ name, outcome, secs, reason, log, errors, errorsTotal, errorsHidden, tests, optional, attempts, state: st }) => ({ name, outcome, secs, reason, log, errors, errorsTotal, errorsHidden, tests, optional, attempts, state: st })),
     notRun,
     tamper: tamper.map(({ id, file, line, detail }) => ({ id, file, line, detail })),
+    ...(stuck.length ? { stuck } : {}),
   };
   const eff = (returnedBytes: number): Efficiency => ({
     method: ESTIMATE_METHOD,

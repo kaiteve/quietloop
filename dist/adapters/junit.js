@@ -3,12 +3,14 @@ import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
   JUnitError,
+  fuller,
   parseXml,
   readJUnit
-} from "../chunks/chunk-JJEO7WLK.js";
+} from "../chunks/chunk-KUIDNMIJ.js";
 import "../chunks/chunk-SJLXL6FO.js";
 export {
   JUnitError,
+  fuller,
   parseXml,
   readJUnit
 };

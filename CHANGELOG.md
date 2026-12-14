@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Repeated failures are called out.** When the same failure survives 3 different versions of the code, the run prints `STUCK` with the failure, and says to report it as still failing. Re-running unchanged code does not count; moved line numbers are ignored, changed values are not; a pass clears it. Also in `--json`, the MCP compact reply and the receipt's reason line.
 - **`quietloop digest`: the distinct failures of a CI log.** Reads a GitHub Actions run through `gh` (`--gh`, `--branch`, `--pr`) or any log from a file or pipe. The same error across jobs or formats is one entry with its line number; `quietloop log ci-<job-id>` shows the lines around it. A run that is still going or cancelled is never reported as passed. New MCP tool `ci_digest`. Receipts are unchanged.
 
 ## 0.13.3

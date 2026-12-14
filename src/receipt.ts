@@ -9,6 +9,7 @@
 // Each check says how quietloop knows its result:
 //   observed  quietloop ran the process itself, on these exact inputs, and recorded its exit code and output digest
 //   claimed   someone reported the result (`quietloop import`), e.g. E2E run on another machine; quietloop only read the report
+import { stuckIn } from "./loop.js";
 import { execFileSync } from "node:child_process";
 import { readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -112,6 +113,10 @@ export function buildReceipt(root: string, { base: ref, workflow }: { base?: str
   const snap = snapshot(root);
   const state = loadState(root);
   const wf = receiptJobs(project, workflow);
+  const repeated = (name: string): string => {
+    const worst = Math.max(0, ...stuckIn(state.loop?.[name]).filter((s) => s.key === state.failed?.[name]).map((s) => s.attempts));
+    return worst ? ` (the same failure on ${worst} different versions of the code)` : "";
+  };
   const checks: ReceiptCheck[] = wf.jobs.map((name) => {
     const job = project.jobs[name];
     const { key, command, tool } = jobKey(root, project, job, snap);
@@ -152,7 +157,7 @@ export function buildReceipt(root: string, { base: ref, workflow }: { base?: str
   const claimed = required.filter((c) => c.result === "pass" && c.evidence === "claimed");
   const reasons = [
     ...(pin.state === "mismatch" ? [`the check config is not the pinned one (pinned ${pin.expected!.slice(0, 12)}, now ${pin.fingerprint.slice(0, 12)})`] : []),
-    ...required.filter((c) => c.result !== "pass").map((c) => `${c.name} ${c.result === "fail" ? "failed" : "not run on this code"}`),
+    ...required.filter((c) => c.result !== "pass").map((c) => `${c.name} ${c.result === "fail" ? `failed${repeated(c.name)}` : "not run on this code"}`),
     ...claimed.map((c) => `${c.name} passed by claim (${c.claim!.source}), not run by quietloop`),
     ...checks.filter((c) => !c.mandatory && c.result === "fail").map((c) => `optional ${c.name} failed`),
     ...(tamper.length ? [`${tamper.length} tamper finding(s) to review`] : []),

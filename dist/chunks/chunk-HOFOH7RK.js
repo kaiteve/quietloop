@@ -2,14 +2,14 @@
 import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
-  VERSION,
-  binPath
-} from "./chunk-OD5TJCPW.js";
-import {
   home,
   readMeta,
   writeMeta
 } from "./chunk-P7MH6BNB.js";
+import {
+  VERSION,
+  binPath
+} from "./chunk-OD5TJCPW.js";
 
 // src/telemetry.ts
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";

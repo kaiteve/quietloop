@@ -7,26 +7,29 @@ import {
   loadState,
   saveState,
   snapshot
-} from "./chunk-DF2FLX3C.js";
+} from "./chunk-RAO46JY2.js";
+import {
+  stuckIn
+} from "./chunk-OTM2ZEEZ.js";
 import {
   findBase,
   guardSettings,
   namedBase
-} from "./chunk-IENUN7I5.js";
+} from "./chunk-BBTUNVCZ.js";
 import {
   pinStatus,
   workflowFingerprint
-} from "./chunk-WNMAJIKC.js";
+} from "./chunk-NWJ5YUOD.js";
 import {
   VERSION
 } from "./chunk-OD5TJCPW.js";
 import {
   loadProject,
   sha256
-} from "./chunk-4K76FPB6.js";
+} from "./chunk-3VXQBIYU.js";
 import {
   readJUnit
-} from "./chunk-JJEO7WLK.js";
+} from "./chunk-KUIDNMIJ.js";
 
 // src/receipt.ts
 import { execFileSync } from "node:child_process";
@@ -82,6 +85,10 @@ function buildReceipt(root, { base: ref, workflow } = {}) {
   const snap = snapshot(root);
   const state = loadState(root);
   const wf = receiptJobs(project, workflow);
+  const repeated = (name) => {
+    const worst = Math.max(0, ...stuckIn(state.loop?.[name]).filter((s) => s.key === state.failed?.[name]).map((s) => s.attempts));
+    return worst ? ` (the same failure on ${worst} different versions of the code)` : "";
+  };
   const checks = wf.jobs.map((name) => {
     const job = project.jobs[name];
     const { key, command, tool } = jobKey(root, project, job, snap);
@@ -122,7 +129,7 @@ function buildReceipt(root, { base: ref, workflow } = {}) {
   const claimed = required.filter((c) => c.result === "pass" && c.evidence === "claimed");
   const reasons = [
     ...pin.state === "mismatch" ? [`the check config is not the pinned one (pinned ${pin.expected.slice(0, 12)}, now ${pin.fingerprint.slice(0, 12)})`] : [],
-    ...required.filter((c) => c.result !== "pass").map((c) => `${c.name} ${c.result === "fail" ? "failed" : "not run on this code"}`),
+    ...required.filter((c) => c.result !== "pass").map((c) => `${c.name} ${c.result === "fail" ? `failed${repeated(c.name)}` : "not run on this code"}`),
     ...claimed.map((c) => `${c.name} passed by claim (${c.claim.source}), not run by quietloop`),
     ...checks.filter((c) => !c.mandatory && c.result === "fail").map((c) => `optional ${c.name} failed`),
     ...tamper.length ? [`${tamper.length} tamper finding(s) to review`] : []

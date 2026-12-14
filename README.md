@@ -43,6 +43,7 @@ There is no AI inside quietloop. It is plain code, so the same inputs always pro
 - [Verification receipts](#verification-receipts)
 - [Policy pin](#policy-pin)
 - [Continuous integration](#continuous-integration)
+- [Repeated failures](#repeated-failures)
 - [CI failure digest](#ci-failure-digest)
 - [Using with AI agents](#using-with-ai-agents)
 - [Command reference](#command-reference)
@@ -414,6 +415,18 @@ The job fails when a check fails, when the configuration does not match the pinn
 ### Other CI systems
 
 Run `npx quietloop ci` (default workflow `full`, `--base <ref>` for the guard, `--out <dir>` for the receipt files) and keep the files it writes. It exits 1 when a check fails.
+
+## Repeated failures
+
+If the same failure survives three different versions of the code, the run says so:
+
+```
+STUCK: 1 failure unchanged on 3 or more different versions of the code.
+  test (3x): adds up: Expected: 1 | Received: 2
+  Report it as still failing, not as done.
+```
+
+It counts per failure, so fixing the others does not hide one that stays. Re-running unchanged code is not an attempt, a changed value is a new failure, and a pass clears it. The receipt's reason line says it too. Quietloop only reports; what to try next is up to the agent.
 
 ## CI failure digest
 

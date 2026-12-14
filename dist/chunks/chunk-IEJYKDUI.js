@@ -6,14 +6,14 @@ import {
   MAX_LINES,
   renderCompact,
   structured
-} from "./chunk-CNMQ22FA.js";
+} from "./chunk-QZW7SA2V.js";
+import {
+  record
+} from "./chunk-P7MH6BNB.js";
 import {
   VERSION,
   binPath
 } from "./chunk-OD5TJCPW.js";
-import {
-  record
-} from "./chunk-P7MH6BNB.js";
 
 // src/mcp.ts
 import { spawn } from "node:child_process";

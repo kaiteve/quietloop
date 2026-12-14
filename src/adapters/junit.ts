@@ -88,6 +88,14 @@ export interface JUnitResult { tests: TestCounts; failures: Failure[] }
 const firstLine = (s: string) => s.trim().split(/\r?\n/).find((l) => l.trim())?.trim().slice(0, 300) ?? "";
 
 /** Counts and failures from a JUnit report. File paths are made relative to `root` when they are inside it. */
+/** The failure text above its stack, when that says more than the one line shown. */
+export function fuller(message: string, text: string): { detail?: string } {
+  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  const frame = lines.findIndex((l) => /^(?:at\s|❯\s)/.test(l));
+  const above = [...new Set(frame < 0 ? lines : lines.slice(0, frame))].join("\n").slice(0, 4000);
+  return above && above !== message ? { detail: above } : {};
+}
+
 export function readJUnit(xml: string, root?: string): JUnitResult {
   const doc = parseXml(xml);
   const tests: TestCounts = { total: 0, passed: 0, failed: 0, skipped: 0 };
@@ -102,7 +110,7 @@ export function readJUnit(xml: string, root?: string): JUnitResult {
         if (file && root) file = relative(file, root);
         const message = firstLine(bad.attrs.message || bad.text || bad.attrs.type || bad.name);
         const line = Number(n.attrs.line) || lineFrom(bad.text, file);
-        failures.push({ file, line: line || undefined, title: n.attrs.name || "(unnamed test)", message });
+        failures.push({ file, line: line || undefined, title: n.attrs.name || "(unnamed test)", message, ...fuller(message, [bad.attrs.message, bad.text].filter(Boolean).join("\n")) });
       } else if (n.children.some((c) => c.name === "skipped")) tests.skipped++;
       else tests.passed++;
       return;

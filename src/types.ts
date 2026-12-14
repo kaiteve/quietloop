@@ -112,6 +112,8 @@ export interface State {
   reviewed?: string | null;
   pendingReview?: string;
   sessions?: Record<string, SessionState>;
+  /** Per job slot: how many versions of the code each current failure has survived. */
+  loop?: Record<string, Record<string, { attempts: number; key: string; title: string }>>;
 }
 
 export interface TamperFinding { id: string; file: string; line: number | null; detail: string; key?: string }

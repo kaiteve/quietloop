@@ -92,6 +92,12 @@ function findTagEnd(xml, from) {
   return -1;
 }
 var firstLine = (s) => s.trim().split(/\r?\n/).find((l) => l.trim())?.trim().slice(0, 300) ?? "";
+function fuller(message, text) {
+  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  const frame = lines.findIndex((l) => /^(?:at\s|❯\s)/.test(l));
+  const above = [...new Set(frame < 0 ? lines : lines.slice(0, frame))].join("\n").slice(0, 4e3);
+  return above && above !== message ? { detail: above } : {};
+}
 function readJUnit(xml, root) {
   const doc = parseXml(xml);
   const tests = { total: 0, passed: 0, failed: 0, skipped: 0 };
@@ -106,7 +112,7 @@ function readJUnit(xml, root) {
         if (file2 && root) file2 = relative(file2, root);
         const message = firstLine(bad.attrs.message || bad.text || bad.attrs.type || bad.name);
         const line = Number(n.attrs.line) || lineFrom(bad.text, file2);
-        failures.push({ file: file2, line: line || void 0, title: n.attrs.name || "(unnamed test)", message });
+        failures.push({ file: file2, line: line || void 0, title: n.attrs.name || "(unnamed test)", message, ...fuller(message, [bad.attrs.message, bad.text].filter(Boolean).join("\n")) });
       } else if (n.children.some((c) => c.name === "skipped")) tests.skipped++;
       else tests.passed++;
       return;
@@ -132,5 +138,6 @@ function lineFrom(text, file) {
 export {
   JUnitError,
   parseXml,
+  fuller,
   readJUnit
 };

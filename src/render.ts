@@ -5,6 +5,7 @@
 //   detailed  standard with 120 failure lines per job
 //   full      standard with up to 400 failure lines per job
 import type { CheckJson, GateResult } from "./gate.js";
+import { stuckLines } from "./loop.js";
 
 export const DETAILS = ["compact", "standard", "detailed", "full"] as const;
 export type Detail = (typeof DETAILS)[number];
@@ -30,6 +31,7 @@ export function renderCompact(j: CheckJson): string {
   }
   const flaky = j.gates.filter((g) => g.outcome === "flaky").map((g) => g.name);
   if (flaky.length) out.push(`FLAKY (passed on retry or on code it failed before; do not change code for it): ${flaky.join(", ")}`);
+  out.push(...stuckLines(j.stuck ?? []));
   if (j.notRun.length) out.push(`not run: ${j.notRun.join(", ")}`);
   if (j.tamper.length) {
     out.push(`GUARD: ${j.tamper.length} possible tampering finding(s):`);

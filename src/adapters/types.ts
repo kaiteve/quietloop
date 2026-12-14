@@ -18,7 +18,8 @@ export interface Plan {
   env?: Record<string, string>;
 }
 
-export interface Failure { file?: string; line?: number; title: string; message?: string }
+/** `message` is what is shown; `detail` is the whole failure text, used only to tell failures apart. */
+export interface Failure { file?: string; line?: number; title: string; message?: string; detail?: string }
 
 /** What the adapter read from the tool's own report, after the run. */
 export interface Parsed {

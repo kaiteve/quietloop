@@ -4,7 +4,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
-import { readJUnit } from "./junit.js";
+import { readJUnit, fuller } from "./junit.js";
 import type { Adapter, AdapterContext, Failure, Parsed } from "./types.js";
 import { resolveProgram, npmCli } from "../exec.js";
 
@@ -220,7 +220,7 @@ const jest: Adapter<JestOpts> = {
     for (const suite of j.testResults ?? []) {
       const file = suite.name ? path.relative(ctx.root, suite.name).replace(/\\/g, "/") : undefined;
       const failed = (suite.assertionResults ?? []).filter((a) => a.status === "failed");
-      for (const a of failed) failures.push({ file, line: a.location?.line, title: a.fullName || a.title || "(unnamed test)", message: firstLine(a.failureMessages?.[0] ?? "") });
+      for (const a of failed) failures.push({ file, line: a.location?.line, title: a.fullName || a.title || "(unnamed test)", message: firstLine(a.failureMessages?.[0] ?? ""), ...fuller(firstLine(a.failureMessages?.[0] ?? ""), (a.failureMessages?.[0] ?? "").replace(/\x1b\[[0-9;]*m/g, "")) });
       if (suite.status === "failed" && !failed.length) failures.push({ file, title: "test suite failed to run", message: firstLine(suite.message ?? "") });
     }
     const suiteErrors = (j.testResults ?? []).filter((s) => s.status === "failed" && !(s.assertionResults ?? []).some((a) => a.status === "failed")).length;

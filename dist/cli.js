@@ -8,11 +8,11 @@ import {
 } from "./chunks/chunk-B6ZBXJCW.js";
 import {
   logCommand
-} from "./chunks/chunk-QLCVRVRH.js";
+} from "./chunks/chunk-FRQXMTB3.js";
 import {
   serve
-} from "./chunks/chunk-MWFYKWXB.js";
-import "./chunks/chunk-CNMQ22FA.js";
+} from "./chunks/chunk-IEJYKDUI.js";
+import "./chunks/chunk-QZW7SA2V.js";
 import {
   defaultSettingsPath,
   hooksInstalled,
@@ -21,20 +21,20 @@ import {
   stop,
   turnStart,
   uninstallHooks
-} from "./chunks/chunk-333Z6JFL.js";
+} from "./chunks/chunk-D6CVIYZF.js";
 import "./chunks/chunk-VJPQKPMM.js";
 import {
   init
-} from "./chunks/chunk-4YAZZ6K3.js";
+} from "./chunks/chunk-5AVAX3BK.js";
 import "./chunks/chunk-MWNMF6XW.js";
 import {
   ciCommand
-} from "./chunks/chunk-3ICSV4IA.js";
+} from "./chunks/chunk-C3FJWLV5.js";
 import {
   importCommand,
   receiptCommand,
   verifyReceiptCommand
-} from "./chunks/chunk-3JUVEK5W.js";
+} from "./chunks/chunk-CDY35PN6.js";
 import {
   detectCommand,
   policyCommand,
@@ -42,12 +42,11 @@ import {
   statusCommand,
   validateCommand,
   workflowsCommand
-} from "./chunks/chunk-77WN7NYM.js";
-import "./chunks/chunk-7H7IEGTI.js";
+} from "./chunks/chunk-MFJINAZ3.js";
+import "./chunks/chunk-IIRXMY7J.js";
 import {
   digestCommand
-} from "./chunks/chunk-ZS47QJQ3.js";
-import "./chunks/chunk-EVQHJ22N.js";
+} from "./chunks/chunk-MVOSTNH5.js";
 import {
   guardCommand,
   repoRoot,
@@ -55,28 +54,31 @@ import {
   reviewScope,
   runGates,
   why
-} from "./chunks/chunk-DF2FLX3C.js";
+} from "./chunks/chunk-RAO46JY2.js";
 import "./chunks/chunk-UPTXPPCE.js";
+import "./chunks/chunk-OTM2ZEEZ.js";
 import "./chunks/chunk-3SKJPCH2.js";
-import "./chunks/chunk-IENUN7I5.js";
-import "./chunks/chunk-WNMAJIKC.js";
+import "./chunks/chunk-BBTUNVCZ.js";
+import "./chunks/chunk-NWJ5YUOD.js";
 import {
   flush,
   setTelemetry,
   telemetryStatus
-} from "./chunks/chunk-5IZYWLEZ.js";
-import {
-  VERSION,
-  packageRoot
-} from "./chunks/chunk-OD5TJCPW.js";
+} from "./chunks/chunk-HOFOH7RK.js";
 import {
   buildEfficiencyReport,
   buildReport,
   efficiencyReport
 } from "./chunks/chunk-P7MH6BNB.js";
-import "./chunks/chunk-4K76FPB6.js";
-import "./chunks/chunk-UCK77BYS.js";
-import "./chunks/chunk-JJEO7WLK.js";
+import {
+  VERSION,
+  packageRoot
+} from "./chunks/chunk-OD5TJCPW.js";
+import "./chunks/chunk-3VXQBIYU.js";
+import "./chunks/chunk-VDSWCJZS.js";
+import "./chunks/chunk-KUIDNMIJ.js";
+import "./chunks/chunk-7QQCGLEI.js";
+import "./chunks/chunk-ALEMXL3E.js";
 import "./chunks/chunk-PSOR4JOZ.js";
 import "./chunks/chunk-SRDGN365.js";
 import "./chunks/chunk-JGCIJYY3.js";

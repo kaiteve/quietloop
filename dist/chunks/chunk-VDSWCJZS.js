@@ -2,8 +2,9 @@
 import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
+  fuller,
   readJUnit
-} from "./chunk-JJEO7WLK.js";
+} from "./chunk-KUIDNMIJ.js";
 import {
   npmCli,
   resolveProgram
@@ -19939,7 +19940,7 @@ var jest = {
     for (const suite of j.testResults ?? []) {
       const file2 = suite.name ? path.relative(ctx.root, suite.name).replace(/\\/g, "/") : void 0;
       const failed = (suite.assertionResults ?? []).filter((a) => a.status === "failed");
-      for (const a of failed) failures.push({ file: file2, line: a.location?.line, title: a.fullName || a.title || "(unnamed test)", message: firstLine(a.failureMessages?.[0] ?? "") });
+      for (const a of failed) failures.push({ file: file2, line: a.location?.line, title: a.fullName || a.title || "(unnamed test)", message: firstLine(a.failureMessages?.[0] ?? ""), ...fuller(firstLine(a.failureMessages?.[0] ?? ""), (a.failureMessages?.[0] ?? "").replace(/\x1b\[[0-9;]*m/g, "")) });
       if (suite.status === "failed" && !failed.length) failures.push({ file: file2, title: "test suite failed to run", message: firstLine(suite.message ?? "") });
     }
     const suiteErrors = (j.testResults ?? []).filter((s) => s.status === "failed" && !(s.assertionResults ?? []).some((a) => a.status === "failed")).length;

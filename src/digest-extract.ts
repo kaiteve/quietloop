@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { cleanText } from "./display.js";
 import { redact, secretValues } from "./exec.js";
-import { ERROR_PATTERNS, NOISE } from "./gate.js";
+import { ERROR_PATTERNS, NOISE } from "./patterns.js";
 
 export interface Step { name: string; start: number; lines: string[]; failed: boolean }
 export interface Found { line: number; title: string; message: string[]; fromTail: boolean }

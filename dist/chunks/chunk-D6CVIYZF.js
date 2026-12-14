@@ -13,10 +13,10 @@ import {
   repoRoot,
   saveState,
   snapshot
-} from "./chunk-DF2FLX3C.js";
+} from "./chunk-RAO46JY2.js";
 import {
   guardSettings
-} from "./chunk-IENUN7I5.js";
+} from "./chunk-BBTUNVCZ.js";
 import {
   binPath
 } from "./chunk-OD5TJCPW.js";
@@ -25,7 +25,7 @@ import {
   guardConfigAt,
   loadProject,
   rawGuardConfig
-} from "./chunk-4K76FPB6.js";
+} from "./chunk-3VXQBIYU.js";
 
 // src/hook.ts
 import { spawnSync } from "node:child_process";

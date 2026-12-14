@@ -1,6 +1,9 @@
 // quietloop 0.13.3: built from src/ by scripts/build.mjs. Do not edit; edit src/ and run npm run build.
 import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
+import {
+  stuckLines
+} from "./chunk-OTM2ZEEZ.js";
 
 // src/render.ts
 var DETAILS = ["compact", "standard", "detailed", "full"];
@@ -21,6 +24,7 @@ function renderCompact(j) {
   }
   const flaky = j.gates.filter((g) => g.outcome === "flaky").map((g) => g.name);
   if (flaky.length) out.push(`FLAKY (passed on retry or on code it failed before; do not change code for it): ${flaky.join(", ")}`);
+  out.push(...stuckLines(j.stuck ?? []));
   if (j.notRun.length) out.push(`not run: ${j.notRun.join(", ")}`);
   if (j.tamper.length) {
     out.push(`GUARD: ${j.tamper.length} possible tampering finding(s):`);

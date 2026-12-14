@@ -5,7 +5,7 @@ import {
   adapterProblems,
   external_exports,
   getAdapter
-} from "./chunk-UCK77BYS.js";
+} from "./chunk-VDSWCJZS.js";
 import {
   __commonJS,
   __require,
