@@ -83,7 +83,7 @@ test("a different value is a different failure; runner paths and timings are not
   assert.equal(signatureOf("t", ["Error in /home/runner/work/a/a/x.js after 12ms"]), signatureOf("t", ["Error in D:\\a\\a\\a\\x.js after 3.5s"]));
 });
 
-test("npm errors and ##[error] text are failures", () => {
+test("npm errors and GitHub error annotations are failures", () => {
   const npm = digestJobs([job("1", "a", failed("npm error code ERESOLVE", "npm error ERESOLVE unable to resolve dependency tree"))]);
   assert.equal(npm.length, 1);
   assert.match(npm[0].message.join(" "), /unable to resolve dependency tree/);

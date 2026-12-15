@@ -71,8 +71,9 @@ async function readStdin(): Promise<{ text: string; cut: boolean }> {
 
 /** An agent may only point this at a log inside the repo, or the tool would read any file it liked. */
 function agentFile(file: string, root: string | null): void {
-  const real = realpathSync(file);
-  const rel = root ? path.relative(realpathSync(root), real) : "..";
+  // The native call also expands Windows short (8.3) names, which git and the shell may spell differently.
+  const real = realpathSync.native(file);
+  const rel = root ? path.relative(realpathSync.native(root), real) : "..";
   if (rel.startsWith("..") || path.isAbsolute(rel) || !/\.(?:log|txt)$/i.test(real)) throw new Error("file must be a .log or .txt file inside the repo");
 }
 

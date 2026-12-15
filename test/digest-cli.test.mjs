@@ -87,3 +87,10 @@ test("through MCP only .log and .txt files inside the repo can be read", () => u
   assert.equal(cli(dir, ["ci.log"], { env }).status, 1);
   rmSync(path.dirname(outside), { recursive: true, force: true });
 }));
+
+test("through MCP the repo may be reached by its Windows short (8.3) name", { skip: process.platform !== "win32" }, () => using(folder(), (dir) => {
+  const short = spawnSync("cmd.exe", ["/d", "/s", "/c", `for %I in ("${dir}") do @echo %~sI`], { encoding: "utf8", windowsVerbatimArguments: true }).stdout.trim();
+  if (!short || short.toLowerCase() === dir.toLowerCase()) return; // this machine has no 8.3 names
+  const r = cli(short, ["ci.log"], { env: { QUIETLOOP_MCP: "1" } });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+}));

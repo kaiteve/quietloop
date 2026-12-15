@@ -84,8 +84,8 @@ async function readStdin() {
   return { text: Buffer.concat(chunks).toString("utf8"), cut };
 }
 function agentFile(file, root) {
-  const real = realpathSync(file);
-  const rel = root ? path.relative(realpathSync(root), real) : "..";
+  const real = realpathSync.native(file);
+  const rel = root ? path.relative(realpathSync.native(root), real) : "..";
   if (rel.startsWith("..") || path.isAbsolute(rel) || !/\.(?:log|txt)$/i.test(real)) throw new Error("file must be a .log or .txt file inside the repo");
 }
 function save(root, jobs) {
