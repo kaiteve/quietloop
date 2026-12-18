@@ -182,6 +182,7 @@ function preCommand(input = readStdin()) {
   };
 }
 var binPath2 = () => binPath().replace(/\\/g, "/");
+var nodePath = () => process.execPath.replace(/\\/g, "/");
 var defaultSettingsPath = () => path.join(homedir(), ".claude", "settings.json");
 function readSettings(file) {
   if (!existsSync(file)) return {};
@@ -197,7 +198,7 @@ function withoutOurs(list) {
 }
 function installHooks(file = defaultSettingsPath()) {
   const settings = readSettings(file);
-  const cmd = (sub) => `node "${binPath2()}" hook ${sub}`;
+  const cmd = (sub) => `"${nodePath()}" "${binPath2()}" hook ${sub}`;
   settings.hooks ??= {};
   settings.hooks.UserPromptSubmit = [...withoutOurs(settings.hooks.UserPromptSubmit), { hooks: [{ type: "command", command: cmd("turn-start"), timeout: 30 }] }];
   settings.hooks.Stop = [...withoutOurs(settings.hooks.Stop), { hooks: [{ type: "command", command: cmd("stop"), timeout: 900 }] }];
