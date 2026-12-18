@@ -114,6 +114,10 @@ export interface State {
   sessions?: Record<string, SessionState>;
   /** Per job slot: how many versions of the code each current failure has survived. */
   loop?: Record<string, Record<string, { attempts: number; key: string; title: string }>>;
+  /** The required jobs that failed on this exact code (tree), whichever run said so. `quietloop blocked` needs it. */
+  red?: { tree: string; jobs: string[] };
+  /** The agent's "I'm stuck", valid only for the code it was said about. */
+  blocked?: { reason: string; tree: string; jobs: string[]; at: string };
 }
 
 export interface TamperFinding { id: string; file: string; line: number | null; detail: string; key?: string }

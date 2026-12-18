@@ -13,7 +13,7 @@ import {
   repoRoot,
   saveState,
   snapshot
-} from "./chunk-RAO46JY2.js";
+} from "./chunk-VRCG7T76.js";
 import {
   guardSettings
 } from "./chunk-BBTUNVCZ.js";
@@ -103,10 +103,12 @@ async function stop(input = readStdin()) {
   const lines = [];
   const targets = hook.profile ? [hook.profile] : ["quick"];
   const changed = hook.changed ?? true;
+  const blocked = state.blocked?.tree === tree ? state.blocked : void 0;
   let ok;
   try {
     loadProject(root);
-    ({ ok } = await check(root, { targets, changed, force: false, json: false, maxLines: 40, guardBase: start }, (l) => lines.push(l)));
+    if (blocked) ok = false;
+    else ({ ok } = await check(root, { targets, changed, force: false, json: false, maxLines: 40, guardBase: start }, (l) => lines.push(l)));
   } catch (e) {
     ok = false;
     lines.push(`quietloop could not run the checks: ${e.message}`);
@@ -131,6 +133,11 @@ async function stop(input = readStdin()) {
     return { decision: "block", reason };
   }
   if (gone) return null;
+  if (blocked) {
+    saveState(root, state);
+    return { systemMessage: `quietloop: Claude says it is blocked and has stopped with the checks still red (${blocked.jobs.join(", ")}). Its reason: ${blocked.reason}
+The work is not done. Please look; \`quietloop status\` has the failing lines.` };
+  }
   if (ok) {
     s.rounds = 0;
     s.turnTree = tree;

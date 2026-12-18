@@ -7,12 +7,18 @@ import {
   savingsText
 } from "./chunks/chunk-B6ZBXJCW.js";
 import {
+  init
+} from "./chunks/chunk-OZVM7O7A.js";
+import {
   logCommand
-} from "./chunks/chunk-FRQXMTB3.js";
+} from "./chunks/chunk-DHYBG3CK.js";
 import {
   serve
 } from "./chunks/chunk-IEJYKDUI.js";
 import "./chunks/chunk-QZW7SA2V.js";
+import {
+  digestCommand
+} from "./chunks/chunk-3DV5RPN7.js";
 import {
   defaultSettingsPath,
   hooksInstalled,
@@ -21,20 +27,20 @@ import {
   stop,
   turnStart,
   uninstallHooks
-} from "./chunks/chunk-D6CVIYZF.js";
+} from "./chunks/chunk-YI3V6JQ7.js";
 import "./chunks/chunk-VJPQKPMM.js";
+import "./chunks/chunk-BZZIGZTP.js";
 import {
-  init
-} from "./chunks/chunk-5AVAX3BK.js";
-import "./chunks/chunk-MWNMF6XW.js";
+  blockedCommand
+} from "./chunks/chunk-RXS5AMUM.js";
 import {
   ciCommand
-} from "./chunks/chunk-C3FJWLV5.js";
+} from "./chunks/chunk-DTNQ6DJ7.js";
 import {
   importCommand,
   receiptCommand,
   verifyReceiptCommand
-} from "./chunks/chunk-CDY35PN6.js";
+} from "./chunks/chunk-623KZ3CC.js";
 import {
   detectCommand,
   policyCommand,
@@ -42,11 +48,8 @@ import {
   statusCommand,
   validateCommand,
   workflowsCommand
-} from "./chunks/chunk-MFJINAZ3.js";
-import "./chunks/chunk-IIRXMY7J.js";
-import {
-  digestCommand
-} from "./chunks/chunk-XU4I2HQO.js";
+} from "./chunks/chunk-HPCCRJU2.js";
+import "./chunks/chunk-UX7Q2WZE.js";
 import {
   guardCommand,
   repoRoot,
@@ -54,7 +57,7 @@ import {
   reviewScope,
   runGates,
   why
-} from "./chunks/chunk-RAO46JY2.js";
+} from "./chunks/chunk-VRCG7T76.js";
 import "./chunks/chunk-UPTXPPCE.js";
 import "./chunks/chunk-OTM2ZEEZ.js";
 import "./chunks/chunk-3SKJPCH2.js";
@@ -130,7 +133,9 @@ Evidence and review
   quietloop verify-receipt <receipt.json>      exit 0 only if the receipt (plain or in-toto) is for this exact code
   quietloop import <job> --junit <file> [--note <text>]
                                                record a result run elsewhere; receipts mark it as claimed
-  quietloop review-scope [--base <ref>]        write .claude/state/review.diff, say if review is needed
+  quietloop blocked --reason <text>            for an agent that cannot fix a failing check: records why, hands back to
+                                               the person, never exits 0 (needs a failing run on this exact code)
+  quietloop review-scope [--base <ref>]      write .claude/state/review.diff, say if review is needed
   quietloop review-done                        mark the current code as reviewed
   quietloop ci [workflow] [--base <ref>] [--out <dir>]
                                                in CI: run the checks (default: full), write the receipt files;
@@ -263,6 +268,7 @@ if (cmd === "--help" || cmd === "-h" || cmd === "help") {
     else if (cmd === "verify-receipt") verifyReceiptCommand(root, rest);
     else if (cmd === "import") importCommand(root, rest);
     else if (cmd === "ci") process.exitCode = await ciCommand(root, rest);
+    else if (cmd === "blocked") process.exitCode = blockedCommand(root, rest);
     else if (cmd === "guard") guardCommand(root, rest);
     else if (cmd === "workflows") workflowsCommand(root, rest);
     else if (cmd === "validate") validateCommand(root, rest);

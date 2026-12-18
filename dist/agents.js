@@ -5,7 +5,7 @@ import {
   AGENT_RULES,
   withRules,
   writeAgentRules
-} from "./chunks/chunk-MWNMF6XW.js";
+} from "./chunks/chunk-BZZIGZTP.js";
 import "./chunks/chunk-SJLXL6FO.js";
 export {
   AGENT_RULES,

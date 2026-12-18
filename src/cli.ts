@@ -4,6 +4,7 @@ import path from "node:path";
 import { repoRoot, runGates, reviewScope, reviewDone, why } from "./gate.js";
 import { init } from "./init.js";
 import { guardCommand } from "./guard.js";
+import { blockedCommand } from "./blocked.js";
 import { receiptCommand, verifyReceiptCommand, importCommand } from "./receipt.js";
 import { ciCommand } from "./ci.js";
 import { serve } from "./mcp.js";
@@ -58,7 +59,9 @@ Evidence and review
   quietloop verify-receipt <receipt.json>      exit 0 only if the receipt (plain or in-toto) is for this exact code
   quietloop import <job> --junit <file> [--note <text>]
                                                record a result run elsewhere; receipts mark it as claimed
-  quietloop review-scope [--base <ref>]        write .claude/state/review.diff, say if review is needed
+  quietloop blocked --reason <text>            for an agent that cannot fix a failing check: records why, hands back to
+                                               the person, never exits 0 (needs a failing run on this exact code)
+  quietloop review-scope [--base <ref>]      write .claude/state/review.diff, say if review is needed
   quietloop review-done                        mark the current code as reviewed
   quietloop ci [workflow] [--base <ref>] [--out <dir>]
                                                in CI: run the checks (default: full), write the receipt files;
@@ -176,6 +179,7 @@ if (cmd === "--help" || cmd === "-h" || cmd === "help") {
     else if (cmd === "verify-receipt") verifyReceiptCommand(root, rest);
     else if (cmd === "import") importCommand(root, rest);
     else if (cmd === "ci") process.exitCode = await ciCommand(root, rest);
+    else if (cmd === "blocked") process.exitCode = blockedCommand(root, rest);
     else if (cmd === "guard") guardCommand(root, rest);
     else if (cmd === "workflows") workflowsCommand(root, rest);
     else if (cmd === "validate") validateCommand(root, rest);

@@ -98,10 +98,13 @@ export async function stop(input: HookInput = readStdin()): Promise<HookOutput> 
   const lines: string[] = [];
   const targets = hook.profile ? [hook.profile] : ["quick"];
   const changed = hook.changed ?? true;
+  // The agent said it is stuck on this exact code: the checks are not run again and it is not sent round again.
+  const blocked = state.blocked?.tree === tree ? state.blocked : undefined;
   let ok: boolean;
   try {
     loadProject(root); // a broken config is reported as red, not as a crashed hook
-    ({ ok } = await check(root, { targets, changed, force: false, json: false, maxLines: 40, guardBase: start }, (l) => lines.push(l)));
+    if (blocked) ok = false;
+    else ({ ok } = await check(root, { targets, changed, force: false, json: false, maxLines: 40, guardBase: start }, (l) => lines.push(l)));
   } catch (e) {
     ok = false;
     lines.push(`quietloop could not run the checks: ${(e as Error).message}`);
@@ -129,6 +132,10 @@ export async function stop(input: HookInput = readStdin()): Promise<HookOutput> 
     return { decision: "block", reason };
   }
   if (gone) return null; // no checks to run
+  if (blocked) {
+    saveState(root, state);
+    return { systemMessage: `quietloop: Claude says it is blocked and has stopped with the checks still red (${blocked.jobs.join(", ")}). Its reason: ${blocked.reason}\nThe work is not done. Please look; \`quietloop status\` has the failing lines.` };
+  }
 
   if (ok) {
     s.rounds = 0;

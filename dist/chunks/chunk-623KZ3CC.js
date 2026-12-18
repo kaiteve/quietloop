@@ -7,7 +7,7 @@ import {
   loadState,
   saveState,
   snapshot
-} from "./chunk-RAO46JY2.js";
+} from "./chunk-VRCG7T76.js";
 import {
   stuckIn
 } from "./chunk-OTM2ZEEZ.js";
@@ -89,6 +89,8 @@ function buildReceipt(root, { base: ref, workflow } = {}) {
     const worst = Math.max(0, ...stuckIn(state.loop?.[name]).filter((s) => s.key === state.failed?.[name]).map((s) => s.attempts));
     return worst ? ` (the same failure on ${worst} different versions of the code)` : "";
   };
+  const said = state.blocked?.tree === snap.tree ? state.blocked : void 0;
+  const blockedNote = (name) => said?.jobs.includes(name) ? `; BLOCKED, the agent stopped without fixing it: ${said.reason}` : "";
   const checks = wf.jobs.map((name) => {
     const job = project.jobs[name];
     const { key, command, tool } = jobKey(root, project, job, snap);
@@ -129,7 +131,7 @@ function buildReceipt(root, { base: ref, workflow } = {}) {
   const claimed = required.filter((c) => c.result === "pass" && c.evidence === "claimed");
   const reasons = [
     ...pin.state === "mismatch" ? [`the check config is not the pinned one (pinned ${pin.expected.slice(0, 12)}, now ${pin.fingerprint.slice(0, 12)})`] : [],
-    ...required.filter((c) => c.result !== "pass").map((c) => `${c.name} ${c.result === "fail" ? `failed${repeated(c.name)}` : "not run on this code"}`),
+    ...required.filter((c) => c.result !== "pass").map((c) => `${c.name} ${c.result === "fail" ? `failed${repeated(c.name)}${blockedNote(c.name)}` : "not run on this code"}`),
     ...claimed.map((c) => `${c.name} passed by claim (${c.claim.source}), not run by quietloop`),
     ...checks.filter((c) => !c.mandatory && c.result === "fail").map((c) => `optional ${c.name} failed`),
     ...tamper.length ? [`${tamper.length} tamper finding(s) to review`] : []

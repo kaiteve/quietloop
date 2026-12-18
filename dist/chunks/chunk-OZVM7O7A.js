@@ -3,7 +3,7 @@ import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
   writeAgentRules
-} from "./chunk-MWNMF6XW.js";
+} from "./chunk-BZZIGZTP.js";
 import {
   configFile,
   require_dist

@@ -630,6 +630,11 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
       if (flaky && !job.optional) flakyJobs.push(name);
       if (!plan.slot.includes("@")) (state.proof ??= {})[name] = { key: plan.key, at: (/* @__PURE__ */ new Date()).toISOString(), secs, flaky: flaky || void 0, cmd: plan.command, exit: r.code, output: r.output, tests, tool: plan.tool };
       delete state.failed[plan.slot];
+      if (state.red?.tree === snap.tree) {
+        const jobs = state.red.jobs.filter((j) => j !== name);
+        if (jobs.length) state.red.jobs = jobs;
+        else delete state.red;
+      }
       for (const slot of Object.keys(state.loop ?? {})) if (slot === plan.slot || !plan.slot.includes("@") && slot.startsWith(`${name}@`)) delete state.loop[slot];
       saveState(root, state);
       const flakyNote = attempt > 1 ? `  FLAKY: it failed on attempt ${attempt - 1} of this run and passed on a retry; don't change code for it; not cached, so it runs again next time` : "  FLAKY: it failed on this same code before; don't change code for it; not cached, so it runs again next time";
@@ -643,6 +648,7 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
       delete state.passed[plan.slot];
       state.failed[plan.slot] = plan.key;
     }
+    if (!job.optional) state.red = { tree: snap.tree, jobs: [.../* @__PURE__ */ new Set([...state.red?.tree === snap.tree ? state.red.jobs : [], name])] };
     saveState(root, state);
     if (attempt <= job.retries && !r?.timedOut && !x.error) {
       const line2 = `  ${name.padEnd(pad)}  RETRY after a failure (attempt ${attempt} of ${job.retries + 1})`;
