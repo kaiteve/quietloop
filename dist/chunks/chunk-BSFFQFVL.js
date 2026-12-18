@@ -91,6 +91,7 @@ function doctorCommand(root, args) {
 }
 
 export {
+  hooksCheck,
   doctor,
   doctorCommand
 };

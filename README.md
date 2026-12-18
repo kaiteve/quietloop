@@ -66,7 +66,9 @@ quietloop full                 # run everything before you commit
 quietloop receipt              # print the evidence for your pull request
 ```
 
-Then connect your agent:
+Or do all of it in one step: `quietloop setup` shows what it will change (the config, the agent rules in `AGENTS.md`, the Claude Code hooks), asks, applies it, and runs the checks twice so you see the first pass and what the cache skips the second time. `--yes` skips the question, `--dry-run` only shows, `--no-run` skips the check runs.
+
+Or step by step, to connect your agent:
 
 ```bash
 quietloop init --agents        # any agent: adds a short rules block to AGENTS.md
@@ -470,6 +472,7 @@ CI log text is untrusted input (it can contain anything a job printed), so treat
 | `quietloop review-scope [--base <ref>]` · `quietloop review-done` | Prepare a review diff and say whether a review is needed · mark the code as reviewed |
 | `quietloop ci [<workflow>] [--base <ref>] [--out <dir>]` | Run in CI and write the receipt files |
 | `quietloop hooks install\|uninstall\|status` | Manage the Claude Code hooks |
+| `quietloop setup [--yes] [--dry-run] [--no-run]` | Init, agent rules and hooks in one step, then the first pass |
 | `quietloop doctor [--json]` | Check node, git, the config and the hooks; each problem prints its fix |
 | `quietloop mcp` · `quietloop install-skill` | Start the MCP server · install the Claude Code skill |
 | `quietloop report [--days N] [--efficiency] [--json]` · `quietloop telemetry on\|off\|status` | Local savings report (`--efficiency`: output reduction, estimated tokens avoided, cache hit rate, compared with the previous period) · anonymous usage statistics |

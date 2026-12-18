@@ -40,7 +40,7 @@ function configCheck(root: string | null): DoctorCheck {
   }
 }
 
-function hooksCheck(file: string): DoctorCheck {
+export function hooksCheck(file: string): DoctorCheck {
   const FIX = "quietloop hooks install";
   let found: Record<string, string[]>;
   try { found = installedHookCommands(file); } catch (e) { return { name: "hooks", status: "fail", detail: (e as Error).message, fix: `repair ${file} (it must be valid JSON), then ${FIX}` }; }

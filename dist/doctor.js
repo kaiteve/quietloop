@@ -3,8 +3,9 @@ import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
   doctor,
-  doctorCommand
-} from "./chunks/chunk-ZVXIXZ4P.js";
+  doctorCommand,
+  hooksCheck
+} from "./chunks/chunk-BSFFQFVL.js";
 import "./chunks/chunk-OPM353CX.js";
 import "./chunks/chunk-SWRDJZG6.js";
 import "./chunks/chunk-GDYD3JHF.js";
@@ -26,5 +27,6 @@ import "./chunks/chunk-XGF4T6DB.js";
 import "./chunks/chunk-TYI4ZWGC.js";
 export {
   doctor,
-  doctorCommand
+  doctorCommand,
+  hooksCheck
 };
