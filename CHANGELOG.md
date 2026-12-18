@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.0
+
+- **Savings lead with time saved.** `quietloop savings`, its HTML page and the weekly `report` now put the check time the cache saved first, then the tokens.
+- **No figure counts output an agent could never read.** The "would have used" side of every token estimate (`savings`, `report`, `report --efficiency`) now counts at most 30,000 characters of one command's output, the most Claude Code shows an agent. A 1 MB log used to count as 250k tokens and now counts as 7.5k. Expect the token figures to fall, in one real week from about 923k to about 568k; the time figures do not change. `savings --json` gains `readCapChars`.
+- **Each headline number says how it is calculated.** A "How:" line under the time and token figures, and under each card on the HTML page.
+
 ## 0.17.0
 
 - **`quietloop setup`: one command for a new repo.** Shows what it will change (the quietloop config built from your scripts, the check rules in `AGENTS.md`, `.claude/state/` in `.gitignore`, the Claude Code hooks in your user settings), asks, applies it, then runs the quick checks twice: the first run shows the result, the second shows how many were skipped because they already passed on the same code. `--yes` applies without asking (required when there is no terminal), `--dry-run` changes nothing, `--no-run` skips the check runs, `--settings <file>` for another settings file. A repo it cannot build checks for is reported before anything is installed. Exit 0 set up and passing, 1 set up but the checks fail, 2 nothing done.

@@ -2,14 +2,16 @@
 import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
+  HOW,
   SAVINGS_METHOD,
   savings,
   savingsHtml,
   savingsText
-} from "./chunks/chunk-PLENFAUE.js";
-import "./chunks/chunk-7DSJXW4P.js";
+} from "./chunks/chunk-6C77LXM6.js";
+import "./chunks/chunk-4GY2OQT6.js";
 import "./chunks/chunk-TYI4ZWGC.js";
 export {
+  HOW,
   SAVINGS_METHOD,
   savings,
   savingsHtml,

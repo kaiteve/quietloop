@@ -3,7 +3,7 @@ import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
   runnableText
-} from "./chunk-7DSJXW4P.js";
+} from "./chunk-4GY2OQT6.js";
 
 // src/redirect.ts
 import { readFileSync } from "node:fs";

@@ -4,7 +4,7 @@ const require = __qlCreateRequire(import.meta.url);
 import {
   defaultSettingsPath,
   installedHookCommands
-} from "./chunk-OPM353CX.js";
+} from "./chunk-PWJH5ZXC.js";
 import {
   VERSION
 } from "./chunk-6ARUXAWQ.js";

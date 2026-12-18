@@ -3,7 +3,7 @@ import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
   matcher
-} from "./chunk-GDYD3JHF.js";
+} from "./chunk-HSOEQ7VT.js";
 
 // src/lint.ts
 var PROSE_SAMPLES = ["docs/notes.txt", "README.md", "packages/app/CHANGELOG.md"];

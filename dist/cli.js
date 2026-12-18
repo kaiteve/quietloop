@@ -5,26 +5,26 @@ import {
   savings,
   savingsHtml,
   savingsText
-} from "./chunks/chunk-PLENFAUE.js";
+} from "./chunks/chunk-6C77LXM6.js";
 import {
   setupCommand
-} from "./chunks/chunk-R4TXVIVS.js";
+} from "./chunks/chunk-OYIO4BFT.js";
 import {
   init
 } from "./chunks/chunk-W3YJVX4Y.js";
 import {
   logCommand
-} from "./chunks/chunk-JBCBUSR4.js";
+} from "./chunks/chunk-CBLGI4OB.js";
 import {
   serve
-} from "./chunks/chunk-6EOUHXQW.js";
+} from "./chunks/chunk-LBT4E57Z.js";
 import "./chunks/chunk-UXLUSMDI.js";
 import {
   digestCommand
-} from "./chunks/chunk-EC5UCXVX.js";
+} from "./chunks/chunk-DSDATQGR.js";
 import {
   doctorCommand
-} from "./chunks/chunk-BSFFQFVL.js";
+} from "./chunks/chunk-4QUISDL7.js";
 import {
   defaultSettingsPath,
   hooksInstalled,
@@ -33,20 +33,20 @@ import {
   stop,
   turnStart,
   uninstallHooks
-} from "./chunks/chunk-OPM353CX.js";
-import "./chunks/chunk-SWRDJZG6.js";
+} from "./chunks/chunk-PWJH5ZXC.js";
+import "./chunks/chunk-EZ3VLLV2.js";
 import "./chunks/chunk-5K6DE5OA.js";
 import {
   blockedCommand
-} from "./chunks/chunk-LZFYOER6.js";
+} from "./chunks/chunk-YIM2BLSR.js";
 import {
   ciCommand
-} from "./chunks/chunk-SO4POAVZ.js";
+} from "./chunks/chunk-KHJ3XPMF.js";
 import {
   importCommand,
   receiptCommand,
   verifyReceiptCommand
-} from "./chunks/chunk-HX5VEJ5X.js";
+} from "./chunks/chunk-C6HPIFOD.js";
 import {
   detectCommand,
   policyCommand,
@@ -54,8 +54,8 @@ import {
   statusCommand,
   validateCommand,
   workflowsCommand
-} from "./chunks/chunk-E7PW7VUV.js";
-import "./chunks/chunk-RJTRGHGB.js";
+} from "./chunks/chunk-O6S76GKC.js";
+import "./chunks/chunk-X2BXD6NL.js";
 import {
   guardCommand,
   repoRoot,
@@ -63,22 +63,22 @@ import {
   reviewScope,
   runGates,
   why
-} from "./chunks/chunk-GDYD3JHF.js";
+} from "./chunks/chunk-HSOEQ7VT.js";
 import "./chunks/chunk-KWQHRSNB.js";
 import "./chunks/chunk-Z7E7TLLQ.js";
 import "./chunks/chunk-4BUT6ENT.js";
-import "./chunks/chunk-WXPNZNS4.js";
-import "./chunks/chunk-XB7PAX5G.js";
+import "./chunks/chunk-PDKKUFM6.js";
+import "./chunks/chunk-74YDE6IF.js";
 import {
   flush,
   setTelemetry,
   telemetryStatus
-} from "./chunks/chunk-3DVLNLDK.js";
+} from "./chunks/chunk-ACSGEYF7.js";
 import {
   buildEfficiencyReport,
   buildReport,
   efficiencyReport
-} from "./chunks/chunk-7DSJXW4P.js";
+} from "./chunks/chunk-4GY2OQT6.js";
 import {
   VERSION,
   packageRoot
