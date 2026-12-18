@@ -8,6 +8,8 @@ import { homedir } from "node:os";
 import path from "node:path";
 var DAY = 24 * 60 * 60 * 1e3;
 var CHARS_PER_TOKEN = 4;
+var AGENT_READ_CAP_CHARS = 3e4;
+var readable = (chars) => Math.min(Math.max(0, chars ?? 0), AGENT_READ_CAP_CHARS);
 function home() {
   const dir = process.env.QUIETLOOP_HOME || path.join(homedir(), ".quietloop");
   mkdirSync(dir, { recursive: true });
@@ -125,7 +127,7 @@ function buildReport(days = 7, opts = {}) {
   for (const g of gates) {
     const r = byRepo[g.repo ?? "?"] ??= { pass: 0, fail: 0, skip: 0, rawChars: 0, shownChars: 0, savedSecs: 0 };
     if (g.outcome === "pass" || g.outcome === "fail" || g.outcome === "skip") r[g.outcome]++;
-    const full = g.outcome === "skip" ? g.savedChars ?? 0 : g.logChars ?? 0;
+    const full = readable(g.outcome === "skip" ? g.savedChars : g.logChars);
     r.rawChars += full;
     rawChars += full;
     r.shownChars += g.shownChars ?? 0;
@@ -163,10 +165,10 @@ function buildReport(days = 7, opts = {}) {
   L.push("| | |");
   L.push("|---|---|");
   L.push(`| Check runs | ${runs.length} (${count("pass")} gates passed, ${count("fail")} failed, ${count("skip")} skipped from cache) |`);
+  L.push(`| **Check time saved by the cache** | **${fmtSecs(savedSecs)}** (time spent actually running: ${fmtSecs(spentSecs)}) |`);
   L.push(`| Tokens an agent would read without quietloop | ~${fmtTok(rawTok)} |`);
   L.push(`| Tokens it read with quietloop | ~${fmtTok(shownTok)} |`);
   L.push(`| **Tokens saved** | **~${fmtTok(rawTok - shownTok)} (${savedTokPct}%)** |`);
-  L.push(`| **Check time saved by the cache** | **${fmtSecs(savedSecs)}** (time spent actually running: ${fmtSecs(spentSecs)}) |`);
   L.push(`| Reviews | ${rc("needed")} needed, ${rc("optional")} optional, ${rc("already")} skipped (already reviewed) |`);
   L.push(`| Flaky checks spotted | ${gates.filter((g) => g.flaky).length} (passed on code they had just failed on) |`);
   L.push(`| Runs in changed-files mode | ${runs.filter((r) => r.mode === "changed").length} of ${runs.length} |`);
@@ -187,7 +189,7 @@ function buildReport(days = 7, opts = {}) {
   L.push("");
   L.push("Still to do before a public release, whatever the numbers: MIT licence, publish from a clean repository, `npm login`, and your go-ahead.");
   L.push("");
-  L.push(`How it is measured: tokens \u2248 characters \xF7 ${CHARS_PER_TOKEN}. "Without quietloop" counts the full log of each gate that ran, plus the last full log of each gate the cache skipped. "With quietloop" counts the lines it printed. Adoption counts each Bash/PowerShell call in Claude Code transcripts from this period once, by the commands it runs (not text in quotes, heredocs or messages); E2E scripts and single-file test runs (a test-writing loop) are left out of the percentage.`);
+  L.push(`How it is measured: time saved is, for each gate the cache skipped, the time it took when it last ran on the same code. Tokens \u2248 characters \xF7 ${CHARS_PER_TOKEN}. "Without quietloop" counts the full log of each gate that ran, plus the last full log of each gate the cache skipped, each cut at ${AGENT_READ_CAP_CHARS.toLocaleString("en-US")} characters, the most an agent is shown of one command's output. "With quietloop" counts the lines it printed. Adoption counts each Bash/PowerShell call in Claude Code transcripts from this period once, by the commands it runs (not text in quotes, heredocs or messages); E2E scripts and single-file test runs (a test-writing loop) are left out of the percentage.`);
   return L.join("\n") + "\n";
 }
 function maybeWeeklyReport() {
@@ -214,11 +216,11 @@ function period(from, to) {
   for (const g of gates) {
     if (g.outcome === "skip") {
       jobs.skipped++;
-      raw += g.savedChars ?? 0;
+      raw += readable(g.savedChars);
       secsAvoided += g.savedSecs ?? 0;
     } else if (g.outcome === "pass" || g.outcome === "fail") {
       jobs.executed++;
-      raw += g.logChars ?? 0;
+      raw += readable(g.logChars);
       secsRun += g.secs ?? 0;
     }
     if (g.outcome === "pass") jobs.passed++;
@@ -297,13 +299,15 @@ function buildEfficiencyReport(days = 7, now = Date.now()) {
     for (const [k, v] of Object.entries(c.mcp.byDetail)) L.push(`- ${k}: ${v.calls} call(s), ${v.avgReturnedBytes} bytes on average`);
     L.push("");
   }
-  L.push('How it is measured: "raw" is the full output of every job that ran plus the last full output of every job the cache skipped. "Returned" is what quietloop printed or sent. Estimated tokens = bytes \xF7 4. This is not provider billing and it cannot see what the agent read outside quietloop.');
+  L.push(`How it is measured: "raw" is the full output of every job that ran plus the last full output of every job the cache skipped. "Returned" is what quietloop printed or sent. Estimated tokens = bytes \xF7 4. Each is cut at 30,000 characters, the most an agent is shown of one command's output. This is not provider billing and it cannot see what the agent read outside quietloop.`);
   return L.join("\n") + "\n";
 }
 var fmtBytes = (n) => n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : n >= 1e3 ? `${(n / 1e3).toFixed(1)} kB` : `${n} B`;
 
 export {
   CHARS_PER_TOKEN,
+  AGENT_READ_CAP_CHARS,
+  readable,
   home,
   readMeta,
   writeMeta,

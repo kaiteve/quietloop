@@ -20,8 +20,8 @@ test("report totals tokens and time saved from gate events", () => {
   stats.record({ kind: "gate", repo: "app", gate: "lint", outcome: "skip", shownChars: 40, savedSecs: 60, savedChars: 40000 });
   stats.record({ kind: "run", repo: "app", profile: "quick", forced: false, result: "pass", shownChars: 40 });
   const r = stats.buildReport(7, NO_ADOPTION);
-  assert.match(r, /Tokens an agent would read without quietloop \| ~20k/);
-  assert.match(r, /\*\*Tokens saved\*\* \| \*\*~20k \(100%\)\*\*/);
+  assert.match(r, /Tokens an agent would read without quietloop \| ~15k/);
+  assert.match(r, /\*\*Tokens saved\*\* \| \*\*~15k \(100%\)\*\*/);
   assert.match(r, /\*\*Check time saved by the cache\*\* \| \*\*1 min\*\*/);
   assert.match(r, /\| app \| 1 \| 0 \| 1 \|/);
   assert.match(r, /\[x\] Token saving at least 70%/);

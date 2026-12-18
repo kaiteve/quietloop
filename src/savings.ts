@@ -1,6 +1,6 @@
 // `quietloop savings`: a simple view of what quietloop saved, per process (job), and what would have been used without it.
 // Local only: reads ~/.quietloop/runs.jsonl. Token figures are estimates (bytes / 4), never provider billing.
-import { readEvents } from "./stats.js";
+import { AGENT_READ_CAP_CHARS, readable, readEvents } from "./stats.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 const est = (bytes: number): number => Math.ceil(Math.max(0, bytes) / 4);
@@ -21,6 +21,8 @@ export interface ProcessSavings {
 }
 export interface Savings {
   method: string;
+  /** The most of one command's output an agent is shown; longer output is counted only up to this. */
+  readCapChars: number;
   days: number;
   from: string;
   to: string;
@@ -31,6 +33,12 @@ export interface Savings {
 }
 
 export const SAVINGS_METHOD = "estimate: tokens = ceil(bytes / 4); not a model tokenizer, not provider billing";
+const CAP = AGENT_READ_CAP_CHARS.toLocaleString("en-US");
+/** What each headline number is made of, shown right under it. */
+export const HOW = {
+  time: "a check the cache skipped is credited with the time it took when it last ran on exactly the same code; nothing is guessed.",
+  tokens: `a check's full output, every time it was needed, minus what quietloop returned; output past ${CAP} characters per command is not counted, because an agent is not shown more; tokens = characters / 4.`,
+};
 
 function blank(name: string): ProcessSavings {
   return { process: name, ran: 0, cached: 0, failed: 0, wouldHaveUsedTokens: 0, usedTokens: 0, savedTokens: 0, savedPct: 0, secsRun: 0, secsSaved: 0 };
@@ -55,8 +63,8 @@ export function savings(days = 7, now = Date.now()): Savings {
       const k = key(g);
       const a = acc.get(k) ?? { s: blank(k), raw: 0, shown: 0 };
       acc.set(k, a);
-      if (g.outcome === "skip") { a.s.cached++; a.raw += g.savedChars ?? 0; a.s.secsSaved += g.savedSecs ?? 0; }
-      else if (g.outcome === "pass" || g.outcome === "fail") { a.s.ran++; a.raw += g.logChars ?? 0; a.s.secsRun += g.secs ?? 0; }
+      if (g.outcome === "skip") { a.s.cached++; a.raw += readable(g.savedChars); a.s.secsSaved += g.savedSecs ?? 0; }
+      else if (g.outcome === "pass" || g.outcome === "fail") { a.s.ran++; a.raw += readable(g.logChars); a.s.secsRun += g.secs ?? 0; }
       if (g.outcome === "fail") a.s.failed++;
       a.shown += g.shownChars ?? 0;
     }
@@ -67,14 +75,14 @@ export function savings(days = 7, now = Date.now()): Savings {
   const total = blank("all");
   let raw = 0, shown = 0;
   for (const g of gates) {
-    if (g.outcome === "skip") { total.cached++; raw += g.savedChars ?? 0; total.secsSaved += g.savedSecs ?? 0; }
-    else if (g.outcome === "pass" || g.outcome === "fail") { total.ran++; raw += g.logChars ?? 0; total.secsRun += g.secs ?? 0; }
+    if (g.outcome === "skip") { total.cached++; raw += readable(g.savedChars); total.secsSaved += g.savedSecs ?? 0; }
+    else if (g.outcome === "pass" || g.outcome === "fail") { total.ran++; raw += readable(g.logChars); total.secsRun += g.secs ?? 0; }
     if (g.outcome === "fail") total.failed++;
     shown += g.shownChars ?? 0;
   }
   finish(total, raw, shown);
   return {
-    method: SAVINGS_METHOD, days,
+    method: SAVINGS_METHOD, readCapChars: AGENT_READ_CAP_CHARS, days,
     from: new Date(from).toISOString().slice(0, 10), to: new Date(now).toISOString().slice(0, 10),
     total, processes, projects: repos.length > 1 ? repos : [],
   };
@@ -99,8 +107,10 @@ export function savingsText(s: Savings): string {
     return L.join("\n");
   }
   const t = s.total;
-  L.push(`Without quietloop an agent would have read about ${tok(t.wouldHaveUsedTokens)} tokens of check output. It received about ${tok(t.usedTokens)}.`);
-  L.push(`Saved: about ${tok(t.savedTokens)} tokens (${t.savedPct}%), and ${secs(t.secsSaved)} of check time that the cache did not repeat.`, "");
+  L.push(`Time saved: ${secs(t.secsSaved)} of check time the cache did not repeat (${t.cached} check${t.cached === 1 ? "" : "s"} skipped; ${secs(t.secsRun)} spent running checks).`);
+  L.push(`  How: ${HOW.time}`);
+  L.push(`Tokens saved: about ${tok(t.savedTokens)} (${t.savedPct}%). Without quietloop an agent would have read about ${tok(t.wouldHaveUsedTokens)} tokens of check output; it received about ${tok(t.usedTokens)}.`);
+  L.push(`  How: ${HOW.tokens}`, "");
   L.push(...textTable(s.processes, "process"), "");
   if (s.projects.length) L.push(...textTable(s.projects, "project"), "");
   L.push(`"would have used" = the full output of the check every time it was needed. "used" = what quietloop returned. This is an upper bound: it assumes the agent would have read every full output each time. ${s.method}.`, "");
@@ -126,15 +136,15 @@ h1{font-size:1.4rem}.cards{display:flex;gap:1rem;flex-wrap:wrap;margin:1rem 0}
 .card b{display:block;font-size:1.5rem}table{border-collapse:collapse;width:100%;margin:1rem 0}
 th,td{padding:.35rem .5rem;border-bottom:1px solid #e3ece6;text-align:left}th{font-weight:600}.n{text-align:right;white-space:nowrap}
 .bar{width:14rem}.b1{background:#c9d8cf;height:.45rem;border-radius:3px}.b2{background:#1f8a5b;height:.45rem;border-radius:3px;margin-top:2px}
-.note{color:#4a5d52;font-size:.85rem}
+.note{color:#4a5d52;font-size:.85rem}.how{display:block;margin-top:.4rem;color:#4a5d52;font-size:.78rem;max-width:18rem}
 </style></head><body>
 <h1>quietloop savings, last ${s.days} day(s)</h1>
 <p class="note">${esc(s.from)} to ${esc(s.to)}. Stays on this machine.</p>
 <div class="cards">
+<div class="card">Time saved<b>${secs(t.secsSaved)}</b>of check time the cache did not repeat<span class="how">How: ${esc(HOW.time)}</span></div>
+<div class="card">Tokens saved<b>~${tok(t.savedTokens)} (${t.savedPct}%)</b>tokens an agent did not have to read<span class="how">How: ${esc(HOW.tokens)}</span></div>
 <div class="card">Would have used<b>~${tok(t.wouldHaveUsedTokens)}</b>tokens without quietloop</div>
 <div class="card">Actually used<b>~${tok(t.usedTokens)}</b>tokens</div>
-<div class="card">Saved<b>~${tok(t.savedTokens)} (${t.savedPct}%)</b>tokens</div>
-<div class="card">Time not repeated<b>${secs(t.secsSaved)}</b>cached checks</div>
 </div>
 ${s.processes.length ? `<h2>By process</h2><table>${head("process")}\n${rows(s.processes)}</table>` : "<p>No checks were recorded in this period.</p>"}
 ${s.projects.length ? `<h2>By project</h2><table>${head("project")}\n${rows(s.projects)}</table>` : ""}

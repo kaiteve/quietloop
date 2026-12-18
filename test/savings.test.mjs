@@ -32,13 +32,13 @@ test("savings: per process figures, would-have-used vs used, biggest saving firs
     assert.deepEqual(out.processes.map((p) => p.process), ["test", "lint"]);
     const t = out.processes[0];
     assert.deepEqual([t.ran, t.cached, t.failed], [1, 1, 0]);
-    assert.equal(t.wouldHaveUsedTokens, 20000, "the run's full output plus the full output the cache spared: 80,000 bytes / 4");
+    assert.equal(t.wouldHaveUsedTokens, 15000, "the run's output plus the output the cache spared, each cut at the 30,000 characters an agent is shown: 60,000 / 4");
     assert.equal(t.usedTokens, 48, "190 bytes returned");
-    assert.equal(t.savedTokens, 19952);
+    assert.equal(t.savedTokens, 14952);
     assert.equal(t.secsSaved, 40);
     const l = out.processes[1];
     assert.deepEqual([l.ran, l.cached, l.failed], [1, 0, 1]);
-    assert.equal(out.total.wouldHaveUsedTokens, 21000);
+    assert.equal(out.total.wouldHaveUsedTokens, 16000);
     assert.equal(out.projects.length, 2, "two projects: a per-project table is included");
     assert.match(out.method, /estimate/);
   } finally { rmSync(h, { recursive: true, force: true }); }
@@ -49,9 +49,9 @@ test("savings: plain text says what would have been used, what was used, and wha
   try {
     const r = run(h, process.cwd(), "savings");
     assert.equal(r.status, 0);
-    assert.match(r.stdout, /Without quietloop an agent would have read about 21\.0k tokens/);
+    assert.match(r.stdout, /Without quietloop an agent would have read about 16\.0k tokens/);
     assert.match(r.stdout, /process\s+ran\s+cached\s+would have used\s+used\s+saved/);
-    assert.match(r.stdout, /test\s+1\s+1\s+~20\.0k/);
+    assert.match(r.stdout, /test\s+1\s+1\s+~15\.0k/);
     assert.match(r.stdout, /not provider billing/);
   } finally { rmSync(h, { recursive: true, force: true }); }
 });
