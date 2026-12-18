@@ -7,6 +7,9 @@ import {
   savingsText
 } from "./chunks/chunk-PLENFAUE.js";
 import {
+  setupCommand
+} from "./chunks/chunk-R4TXVIVS.js";
+import {
   init
 } from "./chunks/chunk-W3YJVX4Y.js";
 import {
@@ -21,7 +24,7 @@ import {
 } from "./chunks/chunk-EC5UCXVX.js";
 import {
   doctorCommand
-} from "./chunks/chunk-ZVXIXZ4P.js";
+} from "./chunks/chunk-BSFFQFVL.js";
 import {
   defaultSettingsPath,
   hooksInstalled,
@@ -126,6 +129,9 @@ Config and policy
   quietloop init [--yaml] [--force] [--agents] create the config from package.json / pyproject
                                                (--yaml: quietloop.yml; default .claude/gates.json);
                                                --agents adds the rules for any coding agent to AGENTS.md
+  quietloop setup [--yes] [--dry-run] [--no-run] [--settings <file>]
+                                               init + agent rules + Claude Code hooks in one step, after showing
+                                               the changes; then runs the checks twice to show the cache
   quietloop validate [--json]                  validate the config; exit 1 if invalid or not the pinned policy
   quietloop workflows [--json]                 list workflows and jobs
   quietloop detect [--json]                    config, package manager, tools and adapters found in the repo
@@ -282,6 +288,7 @@ if (cmd === "--help" || cmd === "-h" || cmd === "help") {
     else if (cmd === "verify-receipt") verifyReceiptCommand(root, rest);
     else if (cmd === "import") importCommand(root, rest);
     else if (cmd === "ci") process.exitCode = await ciCommand(root, rest);
+    else if (cmd === "setup") process.exitCode = await setupCommand(root, rest);
     else if (cmd === "blocked") process.exitCode = blockedCommand(root, rest);
     else if (cmd === "guard") guardCommand(root, rest);
     else if (cmd === "workflows") workflowsCommand(root, rest);

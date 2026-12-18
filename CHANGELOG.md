@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.0
+
+- **`quietloop setup`: one command for a new repo.** Shows what it will change (the quietloop config built from your scripts, the check rules in `AGENTS.md`, `.claude/state/` in `.gitignore`, the Claude Code hooks in your user settings), asks, applies it, then runs the quick checks twice: the first run shows the result, the second shows how many were skipped because they already passed on the same code. `--yes` applies without asking (required when there is no terminal), `--dry-run` changes nothing, `--no-run` skips the check runs, `--settings <file>` for another settings file. A repo it cannot build checks for is reported before anything is installed. Exit 0 set up and passing, 1 set up but the checks fail, 2 nothing done.
+
 ## 0.16.0
 
 - **`quietloop doctor`.** Checks node (22 or newer), git, the quietloop config and the Claude Code hooks in one run, and prints the fix under each problem: an invalid config, no config, hooks not installed, only some hooks installed, a hook that points at a quietloop or node that is gone, and a hook that relies on `node` being on the PATH. Warnings do not fail the run; a failed check exits 1. `--json` for scripts, `--settings <file>` for another settings file. It works outside a git repository and changes nothing.
