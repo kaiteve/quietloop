@@ -6,11 +6,12 @@ import {
   defaultSettingsPath,
   hooksInstalled,
   installHooks,
+  installedHookCommands,
   preCommand,
   stop,
   turnStart,
   uninstallHooks
-} from "./chunks/chunk-QIACW53C.js";
+} from "./chunks/chunk-OPM353CX.js";
 import "./chunks/chunk-SWRDJZG6.js";
 import "./chunks/chunk-GDYD3JHF.js";
 import "./chunks/chunk-KWQHRSNB.js";
@@ -34,6 +35,7 @@ export {
   defaultSettingsPath,
   hooksInstalled,
   installHooks,
+  installedHookCommands,
   preCommand,
   stop,
   turnStart,
