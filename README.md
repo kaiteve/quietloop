@@ -470,6 +470,7 @@ CI log text is untrusted input (it can contain anything a job printed), so treat
 | `quietloop review-scope [--base <ref>]` · `quietloop review-done` | Prepare a review diff and say whether a review is needed · mark the code as reviewed |
 | `quietloop ci [<workflow>] [--base <ref>] [--out <dir>]` | Run in CI and write the receipt files |
 | `quietloop hooks install\|uninstall\|status` | Manage the Claude Code hooks |
+| `quietloop doctor [--json]` | Check node, git, the config and the hooks; each problem prints its fix |
 | `quietloop mcp` · `quietloop install-skill` | Start the MCP server · install the Claude Code skill |
 | `quietloop report [--days N] [--efficiency] [--json]` · `quietloop telemetry on\|off\|status` | Local savings report (`--efficiency`: output reduction, estimated tokens avoided, cache hit rate, compared with the previous period) · anonymous usage statistics |
 | `quietloop savings [--days N] [--json] [--html] [--out <file>]` | What was saved per process and project, and what would have been used without quietloop |
@@ -502,6 +503,8 @@ quietloop collects **anonymous usage statistics** to measure its benefit. Collec
 - **Opting out:** `quietloop telemetry off`, or set `DO_NOT_TRACK=1` or `QUIETLOOP_TELEMETRY=0`. Opting out also deletes any queued events.
 
 ## Troubleshooting
+
+Start with `quietloop doctor`: it checks node, git, the config and the Claude Code hooks, and prints the fix for each problem.
 
 | Symptom | What to do |
 |---|---|

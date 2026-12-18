@@ -225,6 +225,16 @@ export function uninstallHooks(file: string = defaultSettingsPath()): string {
   return file;
 }
 
+/** The commands of quietloop's own hooks in a settings file, by hook event. */
+export function installedHookCommands(file: string = defaultSettingsPath()): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const [ev, groups] of Object.entries(readSettings(file).hooks ?? {})) {
+    const ours = (groups ?? []).flatMap((g) => (g.hooks ?? []).map((h) => String(h.command ?? ""))).filter((c) => c.includes(MARK));
+    if (ours.length) out[ev] = ours;
+  }
+  return out;
+}
+
 export function hooksInstalled(file: string = defaultSettingsPath()): boolean {
   try { return JSON.stringify(readSettings(file).hooks ?? {}).includes("hook stop"); } catch { return false; }
 }

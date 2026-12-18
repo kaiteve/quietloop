@@ -20,6 +20,9 @@ import {
   digestCommand
 } from "./chunks/chunk-EC5UCXVX.js";
 import {
+  doctorCommand
+} from "./chunks/chunk-ZVXIXZ4P.js";
+import {
   defaultSettingsPath,
   hooksInstalled,
   installHooks,
@@ -27,7 +30,7 @@ import {
   stop,
   turnStart,
   uninstallHooks
-} from "./chunks/chunk-QIACW53C.js";
+} from "./chunks/chunk-OPM353CX.js";
 import "./chunks/chunk-SWRDJZG6.js";
 import "./chunks/chunk-5K6DE5OA.js";
 import {
@@ -117,6 +120,9 @@ CI failures
       --max-lines N    lines to show (default 40)
 
 Config and policy
+  quietloop doctor [--settings <file>] [--json]
+                                               check node, git, the config and the Claude Code hooks; each
+                                               problem prints its fix (exit 1 if one fails; warnings don't)
   quietloop init [--yaml] [--force] [--agents] create the config from package.json / pyproject
                                                (--yaml: quietloop.yml; default .claude/gates.json);
                                                --agents adds the rules for any coding agent to AGENTS.md
@@ -243,6 +249,14 @@ if (cmd === "--help" || cmd === "-h" || cmd === "help") {
   mkdirSync(dest, { recursive: true });
   copyFileSync(path.join(packageRoot(), "skill", "SKILL.md"), path.join(dest, "SKILL.md"));
   console.log(`Installed skill to ${dest}`);
+} else if (cmd === "doctor") {
+  let root = null;
+  try {
+    root = repoRoot();
+  } catch {
+    root = null;
+  }
+  process.exitCode = doctorCommand(root, args.slice(1));
 } else if (cmd === "digest") {
   let root = null;
   try {

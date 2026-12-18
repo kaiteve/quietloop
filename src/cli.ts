@@ -5,6 +5,7 @@ import { repoRoot, runGates, reviewScope, reviewDone, why } from "./gate.js";
 import { init } from "./init.js";
 import { guardCommand } from "./guard.js";
 import { blockedCommand } from "./blocked.js";
+import { doctorCommand } from "./doctor.js";
 import { receiptCommand, verifyReceiptCommand, importCommand } from "./receipt.js";
 import { ciCommand } from "./ci.js";
 import { serve } from "./mcp.js";
@@ -43,6 +44,9 @@ CI failures
       --max-lines N    lines to show (default 40)
 
 Config and policy
+  quietloop doctor [--settings <file>] [--json]
+                                               check node, git, the config and the Claude Code hooks; each
+                                               problem prints its fix (exit 1 if one fails; warnings don't)
   quietloop init [--yaml] [--force] [--agents] create the config from package.json / pyproject
                                                (--yaml: quietloop.yml; default .claude/gates.json);
                                                --agents adds the rules for any coding agent to AGENTS.md
@@ -157,6 +161,11 @@ if (cmd === "--help" || cmd === "-h" || cmd === "help") {
   mkdirSync(dest, { recursive: true });
   copyFileSync(path.join(packageRoot(), "skill", "SKILL.md"), path.join(dest, "SKILL.md"));
   console.log(`Installed skill to ${dest}`);
+} else if (cmd === "doctor") {
+  // Works outside a git repository too: node, git and the hooks do not depend on one.
+  let root: string | null = null;
+  try { root = repoRoot(); } catch { root = null; }
+  process.exitCode = doctorCommand(root, args.slice(1));
 } else if (cmd === "digest") {
   // Works outside a git repository too: a log can be read from anywhere.
   let root: string | null = null;

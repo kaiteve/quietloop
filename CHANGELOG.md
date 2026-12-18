@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.0
+
+- **`quietloop doctor`.** Checks node (22 or newer), git, the quietloop config and the Claude Code hooks in one run, and prints the fix under each problem: an invalid config, no config, hooks not installed, only some hooks installed, a hook that points at a quietloop or node that is gone, and a hook that relies on `node` being on the PATH. Warnings do not fail the run; a failed check exits 1. `--json` for scripts, `--settings <file>` for another settings file. It works outside a git repository and changes nothing.
+
 ## 0.15.0
 
 - **The hooks work when `node` is not on the PATH.** `quietloop hooks install` now writes the absolute path of the node that installed them, so the auto-check and the redirect still run from an editor started without a shell PATH, or a minimal shell. Run `quietloop hooks install` again to update hooks you already installed; the old ones still work where `node` is on the PATH. If you move or upgrade Node to another folder, run it again.

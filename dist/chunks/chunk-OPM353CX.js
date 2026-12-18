@@ -221,6 +221,14 @@ function uninstallHooks(file = defaultSettingsPath()) {
   writeFileSync(file, JSON.stringify(settings, null, 2) + "\n");
   return file;
 }
+function installedHookCommands(file = defaultSettingsPath()) {
+  const out = {};
+  for (const [ev, groups] of Object.entries(readSettings(file).hooks ?? {})) {
+    const ours = (groups ?? []).flatMap((g) => (g.hooks ?? []).map((h) => String(h.command ?? ""))).filter((c) => c.includes(MARK));
+    if (ours.length) out[ev] = ours;
+  }
+  return out;
+}
 function hooksInstalled(file = defaultSettingsPath()) {
   try {
     return JSON.stringify(readSettings(file).hooks ?? {}).includes("hook stop");
@@ -237,5 +245,6 @@ export {
   defaultSettingsPath,
   installHooks,
   uninstallHooks,
+  installedHookCommands,
   hooksInstalled
 };
