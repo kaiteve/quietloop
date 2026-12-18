@@ -182,6 +182,8 @@ export function preCommand(input: HookInput = readStdin()): DenyOutput {
 }
 
 const binPath = (): string => packageBin().replace(/\\/g, "/");
+/** The node that is installing the hooks, by absolute path: a hook must not depend on `node` being on the PATH of the shell that runs it. */
+const nodePath = (): string => process.execPath.replace(/\\/g, "/");
 export const defaultSettingsPath = (): string => path.join(homedir(), ".claude", "settings.json");
 
 function readSettings(file: string): Settings {
@@ -199,7 +201,7 @@ function withoutOurs(list: HookGroup[] | undefined): HookGroup[] {
 /** Adds (or refreshes) the three hooks in a Claude Code settings file, keeping everything else. */
 export function installHooks(file: string = defaultSettingsPath()): string {
   const settings = readSettings(file);
-  const cmd = (sub: string): string => `node "${binPath()}" hook ${sub}`;
+  const cmd = (sub: string): string => `"${nodePath()}" "${binPath()}" hook ${sub}`;
   settings.hooks ??= {};
   settings.hooks.UserPromptSubmit = [...withoutOurs(settings.hooks.UserPromptSubmit), { hooks: [{ type: "command", command: cmd("turn-start"), timeout: 30 }] }];
   settings.hooks.Stop = [...withoutOurs(settings.hooks.Stop), { hooks: [{ type: "command", command: cmd("stop"), timeout: 900 }] }];

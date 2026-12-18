@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.0
+
+- **The hooks work when `node` is not on the PATH.** `quietloop hooks install` now writes the absolute path of the node that installed them, so the auto-check and the redirect still run from an editor started without a shell PATH, or a minimal shell. Run `quietloop hooks install` again to update hooks you already installed; the old ones still work where `node` is on the PATH. If you move or upgrade Node to another folder, run it again.
+
 ## 0.14.0
 
 - **`quietloop blocked --reason "..."`: the honest "I'm stuck" exit.** For an agent that cannot fix a failing check. It needs a failing run on this exact code (otherwise it is refused, exit 2) and never exits 0. The Claude Code finish hook then hands back to the person with the reason instead of sending the agent round again, and the receipt stays NOT VERIFIED with the reason on the failed check. Changing the code ends the block. The rules `init --agents` writes now mention it.
