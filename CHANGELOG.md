@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.14.0
 
 - **`quietloop blocked --reason "..."`: the honest "I'm stuck" exit.** For an agent that cannot fix a failing check. It needs a failing run on this exact code (otherwise it is refused, exit 2) and never exits 0. The Claude Code finish hook then hands back to the person with the reason instead of sending the agent round again, and the receipt stays NOT VERIFIED with the reason on the failed check. Changing the code ends the block. The rules `init --agents` writes now mention it.
 - **Repeated failures are called out.** When the same failure survives 3 different versions of the code, the run prints `STUCK` with the failure, and says to report it as still failing. Re-running unchanged code does not count; moved line numbers are ignored, changed values are not; a pass clears it. Also in `--json`, the MCP compact reply and the receipt's reason line.
