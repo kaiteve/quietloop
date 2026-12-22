@@ -1,1 +1,3 @@
 dist/** linguist-generated=true
+bin/quietloop text eol=lf
+bin/quietloop.cmd text eol=crlf

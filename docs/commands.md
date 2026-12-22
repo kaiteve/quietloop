@@ -113,9 +113,9 @@ Log text is untrusted: it can contain anything the CI job printed, so agents sho
 
 | Command | Meaning |
 |---|---|
-| `quietloop hooks install\|uninstall\|status [--settings <file>]` | The Claude Code auto-check: checks run when the agent finishes a turn that changed code; red sends the failure lines back (at most 3 rounds). A raw check command that a configured job covers (same folder, no extra arguments) is stopped before it runs, with the `quietloop run` command to use; `QUIETLOOP_RAW=1` in front lets it through. Run `install` again after upgrading to add new hooks. |
+| `quietloop hooks install\|uninstall\|status [--settings <file>]` | The Claude Code auto-check: checks run when the agent finishes a turn that changed code; red sends the failure lines back (at most 3 rounds). A raw check command that a configured job covers (same folder, no extra arguments) is stopped before it runs, with the `quietloop run` command to use; `QUIETLOOP_RAW=1` in front lets it through. Run `install` again after upgrading to add new hooks. With the Claude Code plugin enabled, `install` changes nothing, because the plugin brings the same hooks. |
 | `quietloop mcp` | MCP server over stdio (below). |
-| `quietloop install-skill` | Copies the Claude Code skill to `~/.claude/skills/quietloop`. |
+| `quietloop install-skill` | Copies the Claude Code skill to `~/.claude/skills/quietloop` (or under `CLAUDE_CONFIG_DIR`). Not needed with the plugin. |
 | `quietloop report [--days N] [--out <file>]` | Local report of time and tokens saved. |
 | `quietloop report --efficiency [--days N] [--json] [--out <file>]` | Output reduction, estimated tokens avoided, cache hit rate, time saved, run success rate and MCP reply sizes, compared with the previous period. Estimates (bytes ÷ 4), not provider billing. |
 | `quietloop telemetry on\|off\|status` | Anonymous usage counts. |

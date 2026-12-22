@@ -2,17 +2,17 @@
 // Read-only: it changes nothing and runs none of the repo's checks.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
+import path from "node:path";
 import { configFile, configExists, loadProject } from "./config.js";
-import { defaultSettingsPath, installedHookCommands } from "./hook.js";
+import { defaultSettingsPath, installedHookCommands, parseHookCommand, pluginEnabled } from "./hook.js";
 import { VERSION } from "./meta.js";
+import { olderGlobal } from "./plugin.js";
 
 export type Status = "ok" | "warn" | "fail";
 export interface DoctorCheck { name: string; status: Status; detail: string; fix?: string }
 
 const REQUIRED_NODE = 22;
 const EXPECTED: [event: string, sub: string][] = [["UserPromptSubmit", "turn-start"], ["Stop", "stop"], ["PreToolUse", "pre-command"]];
-// `"<node>" "<quietloop.mjs>" hook <sub>`, or the older `node "<quietloop.mjs>" hook <sub>`.
-const HOOK_RE = /^(?:"([^"]+)"|(\S+)) "([^"]+)" hook (\S+)$/;
 
 function nodeCheck(): DoctorCheck {
   const major = Number(process.versions.node.split(".")[0]);
@@ -44,15 +44,20 @@ export function hooksCheck(file: string): DoctorCheck {
   const FIX = "quietloop hooks install";
   let found: Record<string, string[]>;
   try { found = installedHookCommands(file); } catch (e) { return { name: "hooks", status: "fail", detail: (e as Error).message, fix: `repair ${file} (it must be valid JSON), then ${FIX}` }; }
+  if (pluginEnabled(file)) {
+    return Object.keys(found).length
+      ? { name: "hooks", status: "warn", detail: `the quietloop plugin is enabled, but older hooks in ${file} are used instead of the plugin's`, fix: "quietloop hooks uninstall" }
+      : { name: "hooks", status: "ok", detail: "provided by the quietloop plugin" };
+  }
   if (!Object.keys(found).length) return { name: "hooks", status: "warn", detail: `not installed in ${file}`, fix: FIX };
   const missing = EXPECTED.filter(([ev, sub]) => !(found[ev] ?? []).some((c) => c.endsWith(` hook ${sub}`))).map(([, sub]) => sub);
   const problems: string[] = [];
   const warnings: string[] = [];
   for (const c of Object.values(found).flat()) {
-    const m = HOOK_RE.exec(c);
-    if (!m) { problems.push(`a hook command is not one quietloop wrote: ${c}`); continue; }
-    const node = m[1] ?? m[2];
-    if (!existsSync(m[3])) problems.push(`points at a quietloop that is gone: ${m[3]}`);
+    const h = parseHookCommand(c);
+    if (!h) { problems.push(`a hook command is not one quietloop wrote: ${c}`); continue; }
+    const { node, bin } = h;
+    if (!existsSync(bin)) problems.push(`points at a quietloop that is gone: ${bin}`);
     if (/[\\/]/.test(node)) { if (!existsSync(node)) problems.push(`points at a node that is gone: ${node}`); }
     else warnings.push(`'${node}' is taken from the PATH, so it fails in a shell without node on the PATH`);
   }
@@ -63,8 +68,19 @@ export function hooksCheck(file: string): DoctorCheck {
   return { name: "hooks", status: "ok", detail: `installed in ${file}` };
 }
 
+/** Leftovers of an npm setup beside the plugin. Nothing is listed when there are none. */
+function leftoverChecks(settings: string): DoctorCheck[] {
+  if (!pluginEnabled(settings)) return [];
+  const out: DoctorCheck[] = [];
+  const skill = path.join(path.dirname(settings), "skills", "quietloop");
+  if (existsSync(path.join(skill, "SKILL.md"))) out.push({ name: "skill", status: "warn", detail: "an older copy of the skill is installed beside the plugin's", fix: `delete the folder ${skill}` });
+  const old = olderGlobal();
+  if (old) out.push({ name: "command", status: "warn", detail: `the quietloop on your PATH is ${old}, older than ${VERSION}`, fix: "npm install -g quietloop (or npm uninstall -g quietloop to use the plugin's)" });
+  return out;
+}
+
 export function doctor(root: string | null, settings: string = defaultSettingsPath()): DoctorCheck[] {
-  return [nodeCheck(), gitCheck(), configCheck(root), hooksCheck(settings)];
+  return [nodeCheck(), gitCheck(), configCheck(root), hooksCheck(settings), ...leftoverChecks(settings)];
 }
 
 /** Prints the result and returns the exit code: 1 when something failed, 0 otherwise (warnings do not fail). */

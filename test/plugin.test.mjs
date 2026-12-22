@@ -1,0 +1,193 @@
+// The Claude Code plugin: its files match the npm package and the settings-file hooks, and its hooks step aside for older ones.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const BIN = path.join(ROOT, "bin", "quietloop.mjs");
+const json = (f) => JSON.parse(readFileSync(f, "utf8"));
+const pkg = json(path.join(ROOT, "package.json"));
+const manifest = json(path.join(ROOT, ".claude-plugin", "plugin.json"));
+const market = json(path.join(ROOT, ".claude-plugin", "marketplace.json"));
+const pluginHooks = json(path.join(ROOT, "hooks", "hooks.json")).hooks;
+
+/** A home folder, a repo with a check that writes a line to ran.txt, and an environment that uses that home. */
+function world() {
+  const dir = mkdtempSync(path.join(tmpdir(), "ql it's plugin-"));
+  const home = path.join(dir, "home"), repo = path.join(dir, "repo"), claude = path.join(home, ".claude");
+  mkdirSync(claude, { recursive: true }); mkdirSync(path.join(repo, ".claude"), { recursive: true });
+  const sh = (...a) => spawnSync("git", a, { cwd: repo });
+  sh("init", "-q"); sh("config", "user.email", "t@example.com"); sh("config", "user.name", "t");
+  writeFileSync(path.join(repo, ".gitignore"), ".claude/state/\nran.txt\n");
+  writeFileSync(path.join(repo, "check.cjs"), "require('fs').appendFileSync('ran.txt', 'x')\n");
+  writeFileSync(path.join(repo, ".claude", "gates.json"), JSON.stringify({ gates: { test: "node check.cjs" }, profiles: { quick: ["test"], full: ["test"] } }));
+  sh("add", "-A"); sh("commit", "-qm", "init");
+  const env = { ...process.env, HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: claude, QUIETLOOP_HOME: path.join(dir, "ql"), DO_NOT_TRACK: "1", CI: "", QUIETLOOP_MCP: "", QUIETLOOP_POLICY_SHA256: "", CLAUDE_PLUGIN_ROOT: "" };
+  return {
+    dir, repo, env, claude, settings: path.join(claude, "settings.json"),
+    ran: () => (existsSync(path.join(repo, "ran.txt")) ? readFileSync(path.join(repo, "ran.txt"), "utf8").length : 0),
+    edit: () => writeFileSync(path.join(repo, "a.js"), `// ${Math.random()}\n`),
+    cli: (...a) => spawnSync(process.execPath, [BIN, ...a], { cwd: repo, encoding: "utf8", env }),
+    /** Runs a hook the way Claude Code runs the plugin's. */
+    hook: (sub, id = "s1", extra = {}) => spawnSync(process.execPath, [BIN, "hook", sub], { cwd: repo, encoding: "utf8", env: { ...env, CLAUDE_PLUGIN_ROOT: ROOT, ...extra }, input: JSON.stringify({ cwd: repo, session_id: id }) }),
+  };
+}
+const using = (fn) => () => { const w = world(); try { fn(w); } finally { rmSync(w.dir, { recursive: true, force: true }); } };
+const enable = (w) => writeFileSync(w.settings, JSON.stringify({ ...(existsSync(w.settings) ? json(w.settings) : {}), enabledPlugins: { "quietloop@quietloop": true } }));
+
+test("the plugin, the marketplace entry and the npm package agree", () => {
+  assert.equal(manifest.version, pkg.version);
+  assert.equal(manifest.name, "quietloop");
+  assert.equal(market.plugins.length, 1);
+  assert.equal(market.plugins[0].name, manifest.name);
+  assert.deepEqual(market.plugins[0].source, { source: "npm", package: pkg.name });
+  assert.equal(market.plugins[0].version, undefined); // plugin.json decides
+});
+
+test("every file the plugin needs is in the npm package", () => {
+  for (const f of [".claude-plugin", "hooks", "bin", "dist", "skill"]) assert.ok(pkg.files.includes(f), `${f} is not in package.json files`);
+  for (const s of manifest.skills) assert.ok(existsSync(path.join(ROOT, s, "SKILL.md")), s);
+  const used = [...Object.values(manifest.mcpServers).flatMap((s) => s.args), ...Object.values(pluginHooks).flat().flatMap((g) => g.hooks.map((h) => h.command))];
+  for (const m of used.join("\n").matchAll(/\$\{CLAUDE_PLUGIN_ROOT\}\/([^"\s]+)/g)) assert.ok(existsSync(path.join(ROOT, m[1])), m[1]);
+});
+
+test("the plugin has the same hooks as quietloop hooks install", using((w) => {
+  assert.equal(w.cli("hooks", "install").status, 0);
+  const shape = (hooks) => Object.fromEntries(Object.entries(hooks).map(([ev, groups]) => [ev, groups.map((g) => ({ matcher: g.matcher, hooks: g.hooks.map((h) => ({ type: h.type, timeout: h.timeout, sub: h.command.split(" hook ")[1] })) }))]));
+  assert.deepEqual(shape(pluginHooks), shape(json(w.settings).hooks));
+}));
+
+test("the hook commands run from a folder with a space and an apostrophe", using((w) => {
+  const copy = path.join(w.dir, "plugin copy");
+  for (const f of ["bin", "dist", "package.json"]) cpSync(path.join(ROOT, f), path.join(copy, f), { recursive: true });
+  for (const { command } of Object.values(pluginHooks).flat().flatMap((g) => g.hooks)) {
+    if (command.endsWith(" stop")) w.edit(); // a change made during the turn
+    const r = spawnSync(command.replaceAll("${CLAUDE_PLUGIN_ROOT}", copy.replace(/\\/g, "/")), { shell: true, cwd: w.repo, encoding: "utf8", env: { ...w.env, CLAUDE_PLUGIN_ROOT: copy }, input: JSON.stringify({ cwd: w.repo }) });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, "");
+  }
+  assert.equal(w.ran(), 1); // the stop hook ran the check
+}));
+
+test("with no other hooks the plugin's hooks check the turn", using((w) => {
+  w.hook("turn-start"); w.edit(); w.hook("stop");
+  assert.equal(w.ran(), 1);
+}));
+
+test("the plugin steps aside for hooks in the user settings, and says so once per session", using((w) => {
+  assert.equal(w.cli("hooks", "install").status, 0);
+  const first = w.hook("turn-start");
+  assert.match(JSON.parse(first.stdout).systemMessage, /quietloop hooks uninstall/);
+  assert.equal(w.hook("turn-start").stdout, "");
+  assert.match(w.hook("turn-start", "s2").stdout, /quietloop hooks uninstall/);
+  w.edit();
+  assert.equal(w.hook("stop").stdout, "");
+  assert.equal(w.ran(), 0); // the older hook does it
+  w.hook("stop", "s1", { CLAUDE_PLUGIN_ROOT: "" }); // the hook from the settings file
+  assert.equal(w.ran(), 1);
+}));
+
+test("the plugin does not step aside for a hook whose quietloop is gone", using((w) => {
+  w.cli("hooks", "install");
+  writeFileSync(w.settings, readFileSync(w.settings, "utf8").replaceAll("/bin/quietloop.mjs", "/gone/quietloop.mjs"));
+  w.hook("turn-start"); w.edit(); w.hook("stop");
+  assert.equal(w.ran(), 1);
+}));
+
+test("an event the older hooks do not cover is still handled by the plugin", using((w) => {
+  w.cli("hooks", "install");
+  const s = json(w.settings);
+  delete s.hooks.Stop;
+  writeFileSync(w.settings, JSON.stringify(s));
+  w.edit(); w.hook("stop");
+  assert.equal(w.ran(), 1);
+}));
+
+test("hooks in the project's own settings do not silence the plugin", using((w) => {
+  w.cli("hooks", "install", "--settings", path.join(w.repo, ".claude", "settings.json"));
+  w.cli("hooks", "install", "--settings", path.join(w.repo, ".claude", "settings.local.json"));
+  w.hook("turn-start"); w.edit(); w.hook("stop");
+  assert.equal(w.ran(), 1);
+}));
+
+test("the notice is not shown in a repo that does not use quietloop", using((w) => {
+  w.cli("hooks", "install");
+  rmSync(path.join(w.repo, ".claude"), { recursive: true });
+  assert.equal(w.hook("turn-start").stdout, "");
+}));
+
+/** An npm global install of another version: the files npm makes on this system. */
+function globalInstall(dir, version) {
+  const win = process.platform === "win32";
+  const home = path.join(dir, win ? "node_modules" : "lib/node_modules", "quietloop"), bin = win ? dir : path.join(dir, "bin");
+  mkdirSync(path.join(home, "bin"), { recursive: true }); mkdirSync(bin, { recursive: true });
+  writeFileSync(path.join(home, "package.json"), JSON.stringify({ name: "quietloop", version }));
+  writeFileSync(path.join(home, "bin", "quietloop.mjs"), "");
+  if (win) writeFileSync(path.join(bin, "quietloop.cmd"), "");
+  else { spawnSync("ln", ["-s", "../lib/node_modules/quietloop/bin/quietloop.mjs", path.join(bin, "quietloop")]); chmodSync(path.join(home, "bin", "quietloop.mjs"), 0o755); }
+  return bin;
+}
+const withPath = (env, first) => {
+  const rest = Object.entries(env).find(([k]) => k.toLowerCase() === "path")[1];
+  return { ...Object.fromEntries(Object.entries(env).filter(([k]) => k.toLowerCase() !== "path")), PATH: first + path.delimiter + rest };
+};
+
+test("an older global quietloop is named, a current one is not", using((w) => {
+  const run = (v) => {
+    const { PATH } = withPath(w.env, globalInstall(path.join(w.dir, `npm-${v}`), v));
+    const env = { ...withPath(w.env, ""), PATH, CLAUDE_PLUGIN_ROOT: ROOT };
+    return spawnSync(process.execPath, [BIN, "hook", "turn-start"], { cwd: w.repo, encoding: "utf8", env, input: JSON.stringify({ cwd: w.repo, session_id: v }) }).stdout;
+  };
+  assert.match(JSON.parse(run("0.9.1")).systemMessage, /0\.9\.1.*npm install -g quietloop/s);
+  assert.equal(run(pkg.version), "");
+  assert.equal(run("99.0.0"), "");
+}));
+
+test("hooks install leaves the settings alone when the plugin is enabled", using((w) => {
+  enable(w);
+  const before = readFileSync(w.settings, "utf8");
+  const r = w.cli("hooks", "install");
+  assert.equal(r.status, 0);
+  assert.match(r.stdout, /plugin/);
+  assert.equal(readFileSync(w.settings, "utf8"), before);
+  assert.match(w.cli("hooks", "status").stdout, /plugin/);
+}));
+
+test("hooks install works when the plugin is installed but disabled", using((w) => {
+  writeFileSync(w.settings, JSON.stringify({ enabledPlugins: { "quietloop@quietloop": false } }));
+  w.cli("hooks", "install");
+  assert.match(readFileSync(w.settings, "utf8"), /hook stop/);
+}));
+
+test("doctor accepts the plugin's hooks and points at leftovers", using((w) => {
+  enable(w);
+  assert.match(w.cli("doctor").stdout, /ok\s+hooks\s+.*plugin/);
+  mkdirSync(path.join(w.claude, "skills", "quietloop"), { recursive: true });
+  writeFileSync(path.join(w.claude, "skills", "quietloop", "SKILL.md"), "old");
+  assert.match(w.cli("doctor").stdout, /WARN\s+skill/);
+  writeFileSync(w.settings, "{}"); w.cli("hooks", "install"); enable(w);
+  const r = w.cli("doctor");
+  assert.equal(r.status, 0);
+  assert.match(r.stdout, /WARN\s+hooks[^\n]*\n\s+fix: quietloop hooks uninstall/);
+}));
+
+test("setup adds no hooks when the plugin is enabled, also beside older ones", using((w) => {
+  enable(w);
+  assert.doesNotMatch(w.cli("setup", "--dry-run").stdout, /hooks/);
+  writeFileSync(w.settings, "{}"); w.cli("hooks", "install"); enable(w);
+  assert.doesNotMatch(w.cli("setup", "--dry-run").stdout, /hooks/);
+}));
+
+test("the launchers pass on the arguments and the exit code", using((w) => {
+  const win = process.platform === "win32";
+  const run = (args) => (win
+    ? spawnSync(`"${path.join(ROOT, "bin", "quietloop.cmd")}" ${args}`, { shell: true, cwd: w.repo, encoding: "utf8", env: w.env })
+    : spawnSync("sh", [path.join(ROOT, "bin", "quietloop"), ...args.split(" ")], { cwd: w.repo, encoding: "utf8", env: w.env }));
+  assert.equal(run("--version").stdout.trim(), pkg.version);
+  assert.equal(run("hooks nonsense").status, 2);
+  assert.doesNotMatch(readFileSync(path.join(ROOT, "bin", "quietloop"), "utf8"), /\r/);
+}));

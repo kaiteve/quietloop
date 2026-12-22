@@ -1,0 +1,12 @@
+{
+  "name": "quietloop",
+  "description": "quietloop: checks for AI coding agents that skip what already passed and show only failures.",
+  "owner": { "name": "Litsense", "url": "https://litsense.in" },
+  "plugins": [
+    {
+      "name": "quietloop",
+      "description": "Runs your repo's checks when Claude finishes a turn, skips what already passed, shows only failures, and catches deleted or weakened tests.",
+      "source": { "source": "npm", "package": "quietloop" }
+    }
+  ]
+}

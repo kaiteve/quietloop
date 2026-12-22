@@ -8,7 +8,7 @@ import { configExists } from "./config.js";
 import { hooksCheck } from "./doctor.js";
 import { check } from "./gate.js";
 import { detectConfig, init } from "./init.js";
-import { defaultSettingsPath, installHooks } from "./hook.js";
+import { defaultSettingsPath, installHooks, pluginEnabled } from "./hook.js";
 
 const read = (file: string): string => (existsSync(file) ? readFileSync(file, "utf8") : "");
 
@@ -24,7 +24,7 @@ export function planSetup(root: string, settings: string): SetupPlan {
     config: detected ? `write the quietloop config .claude/gates.json from your scripts (quick = ${quick(detected)})` : null,
     agents: withRules(read(path.join(root, "AGENTS.md"))) !== null ? "add the check rules to AGENTS.md" : null,
     gitignore: /^\/?\.claude\/state\/?\s*$/m.test(read(path.join(root, ".gitignore"))) ? null : "add .claude/state/ to .gitignore",
-    hooks: hooksCheck(settings).status === "ok" ? null : `install the Claude Code hooks in ${settings} (your user settings, so every project is checked when Claude finishes a turn)`,
+    hooks: pluginEnabled(settings) || hooksCheck(settings).status === "ok" ? null : `install the Claude Code hooks in ${settings} (your user settings, so every project is checked when Claude finishes a turn)`,
   };
 }
 

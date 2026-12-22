@@ -1,0 +1,14 @@
+{
+  "name": "quietloop",
+  "version": "0.24.0",
+  "description": "Runs your repo's checks when Claude finishes a turn, skips what already passed, shows only failures, and catches deleted or weakened tests.",
+  "author": { "name": "Litsense", "url": "https://litsense.in" },
+  "homepage": "https://github.com/litsense-labs/quietloop#readme",
+  "repository": "https://github.com/litsense-labs/quietloop",
+  "license": "MIT",
+  "keywords": ["testing", "ci", "cache", "verification", "test-runner"],
+  "skills": ["./skill"],
+  "mcpServers": {
+    "quietloop": { "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/bin/quietloop.mjs", "mcp"] }
+  }
+}

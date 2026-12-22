@@ -1,0 +1,85 @@
+// quietloop 0.24.0: built from src/ by scripts/build.mjs. Do not edit; edit src/ and run npm run build.
+import { createRequire as __qlCreateRequire } from "node:module";
+const require = __qlCreateRequire(import.meta.url);
+import {
+  defaultSettingsPath,
+  installedHookCommands,
+  parseHookCommand,
+  usesQuietloop
+} from "./chunk-HCL3LJIC.js";
+import {
+  home
+} from "./chunk-FBEUBOOK.js";
+import {
+  VERSION,
+  packageRoot
+} from "./chunk-UWR2MYCX.js";
+
+// src/plugin.ts
+import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import path from "node:path";
+var EVENTS = { "turn-start": "UserPromptSubmit", stop: "Stop", "pre-command": "PreToolUse" };
+var real = (p) => {
+  try {
+    return realpathSync(p);
+  } catch {
+    return path.resolve(p);
+  }
+};
+var runsAsPlugin = () => !!process.env.CLAUDE_PLUGIN_ROOT && real(process.env.CLAUDE_PLUGIN_ROOT) === real(packageRoot());
+function stepsAside(sub) {
+  if (!runsAsPlugin()) return false;
+  try {
+    return (installedHookCommands()[EVENTS[sub]] ?? []).some((c) => {
+      const h = parseHookCommand(c);
+      return h?.sub === sub && existsSync(h.bin) && (!/[\\/]/.test(h.node) || existsSync(h.node));
+    });
+  } catch {
+    return false;
+  }
+}
+var older = (a, b) => {
+  const [x, y] = [a, b].map((v) => v.split("-")[0].split(".").map(Number));
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0);
+  return false;
+};
+function olderGlobal() {
+  for (const dir of (process.env.PATH ?? "").split(path.delimiter).filter(Boolean)) {
+    const link = ["quietloop", "quietloop.cmd"].map((f) => path.join(dir, f)).find((f) => existsSync(f));
+    if (!link) continue;
+    for (const pkg of [path.join(dir, "node_modules", "quietloop", "package.json"), path.join(path.dirname(real(link)), "..", "package.json")]) {
+      try {
+        const p = JSON.parse(readFileSync(pkg, "utf8"));
+        if (p.name === "quietloop" && p.version) return older(p.version, VERSION) ? p.version : null;
+      } catch {
+      }
+    }
+    return null;
+  }
+  return null;
+}
+function pluginNotice(cwd, sessionId = "default") {
+  if (!runsAsPlugin() || !usesQuietloop(cwd)) return null;
+  const notes = [];
+  if (Object.keys(EVENTS).some(stepsAside)) notes.push(`older quietloop hooks in ${defaultSettingsPath()} are used instead of the plugin's. Run \`quietloop hooks uninstall\` to let the plugin take over.`);
+  const old = olderGlobal();
+  if (old) notes.push(`the \`quietloop\` command on your PATH is ${old}, older than the plugin (${VERSION}). Run \`npm install -g quietloop\` to update it, or \`npm uninstall -g quietloop\` to use the plugin's.`);
+  if (!notes.length) return null;
+  const file = path.join(home(), "plugin-notices.json");
+  let told = [];
+  try {
+    const v = JSON.parse(readFileSync(file, "utf8"));
+    if (Array.isArray(v)) told = v.map(String);
+  } catch {
+  }
+  if (told.includes(sessionId)) return null;
+  writeFileSync(file, JSON.stringify([...told, sessionId].slice(-50)));
+  return `quietloop: ${notes.join("\nquietloop: ")}`;
+}
+
+export {
+  runsAsPlugin,
+  stepsAside,
+  olderGlobal,
+  pluginNotice
+};
