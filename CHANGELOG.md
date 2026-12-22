@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.23.0
+
+The first release on npm since 0.13.3. It includes everything listed under 0.14.0 to 0.22.0 below, which were not published to npm: `quietloop setup`, `doctor`, `blocked` and `digest`, strict CI, and time-first savings.
+
+- **Fixed: `--changed` could pass broken code.** It looked only at uncommitted changes, so work that was already committed was skipped as `no related changes`, also by the Claude Code finish hook. It now looks at everything changed since the job's last full pass, or since the branch left main. Where there is neither, a `NOTE` says only uncommitted changes were looked at.
+- **Fixed: a deleted or renamed file was ignored by `--changed`.** The whole job now runs, because what used the file may be broken. It also runs when there are too many changed files for one command line.
+- **Fixed: a narrowed test run could become the normal count without being merged,** when the base branch moved for another reason. A lower count is now accepted only once the base contains the change that caused it.
+- **Fixed: `quietloop ci --strict` could compare the code with itself** and find nothing. It now exits 2. The commit compared with is fixed, and strict findings are collected, before any job runs, so a job can't move the branch or put a deleted test back. The same holds for `guard: { block: true }`.
+- **Fixed: `quietloop digest` blamed the workflow file when jobs were cancelled.** It now names the cancelled jobs.
+
+## 0.22.0
+
+- **CI can block a pull request that deletes tests.** `quietloop ci --strict`, and `strict: "true"` on the GitHub Action, fail on any tamper finding and on a receipt that is not verified, whatever the repo's config says (a switched-off guard and allow lists are ignored). With nothing to compare with, it exits 2. `examples/quietloop-strict.yml` is a ready-to-copy workflow; make its check required so it stops the merge.
+- **Fixed:** `quietloop ci` exited 2 with `Unknown workflow: full` when the config defined jobs but no workflows.
+
+## 0.21.0
+
+- **Old breakage is labelled.** A failed check is also run on the code from before the change (where the branch left main), in a temporary copy with `node_modules` linked in. Failures found there too are listed as `failing before this change`; if the check passed there, the run says `passes without this change`. Nothing is labelled unless the same failure is seen. Checks over 60 seconds are not run twice: add `--baseline` to do it anyway. The job's command runs one extra time, so a command with side effects has them twice.
+
+## 0.20.0
+
+- **A flaky test you changed fails the run.** When a check fails and then passes on the same code, and the failing test file was changed on this branch, the run fails until the code changes. Flaky tests you did not touch still only warn.
+
+## 0.19.0
+
+- **A narrowed test run shows on the receipt.** When a full run has fewer than 80% of the tests of the one before (`pytest -k`, a narrowed script), the run prints `NARROWED` and the receipt is `verified with findings`, with both commands. The receipt now also lists how many tests each check ran. The smaller count becomes normal once the change is committed on the base branch. Needs a job whose adapter reports test counts.
+
 ## 0.18.0
 
 - **Savings lead with time saved.** `quietloop savings`, its HTML page and the weekly `report` now put the check time the cache saved first, then the tokens.

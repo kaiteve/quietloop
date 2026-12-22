@@ -413,7 +413,8 @@ workflows:
 `, { "slow.js": "require('fs').appendFileSync('.claude/state/count','x'); setTimeout(()=>{}, 20000);\n" });
   try {
     const child = spawn(process.execPath, [BIN, "quick"], { cwd: dir, env: ENV, stdio: "ignore" });
-    await new Promise((r) => setTimeout(r, 2500));
+    // Killed once the job is running, however long a busy machine takes to get there.
+    for (let i = 0; i < 600 && existsCount(dir) < 1; i++) await new Promise((r) => setTimeout(r, 100));
     spawnSync("taskkill", ["/pid", String(child.pid), "/t", "/f"], { stdio: "ignore" });
     if (process.platform !== "win32") child.kill("SIGKILL");
     await new Promise((r) => setTimeout(r, 500));

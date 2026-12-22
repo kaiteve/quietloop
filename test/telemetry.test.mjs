@@ -125,14 +125,18 @@ test("server 5xx keeps events; a 422 drops them so the queue never blocks; offli
 });
 
 test("a slow server never delays the check run", async () => {
+  // Judged by order, not by the clock: a busy machine is slow with or without telemetry. A run that waited for the
+  // server would end after its answer.
   const dir = makeRepo();
-  const slow = http.createServer((req, res) => setTimeout(() => { res.writeHead(200); res.end("{}"); }, 4000));
+  let asked = false, answered = false;
+  const slow = http.createServer((req, res) => { asked = true; setTimeout(() => { answered = true; res.writeHead(200); res.end("{}"); }, 8000); });
   await new Promise((r) => slow.listen(0, "127.0.0.1", r));
   try {
-    const started = Date.now();
     const r = await runAsync(dir, [], { ...cleanEnv(), QUIETLOOP_TELEMETRY_URL: `http://127.0.0.1:${slow.address().port}/e` });
+    const waited = answered;
     assert.equal(r.status, 0);
-    assert.ok(Date.now() - started < 3500, `run took ${Date.now() - started} ms`);
+    assert.equal(waited, false, "the run ended only after the server had answered");
+    assert.ok(await waitFor(() => asked, 30_000), "the events were sent to the slow server");
   } finally { slow.closeAllConnections(); slow.close(); }
 });
 

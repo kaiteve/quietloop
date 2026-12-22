@@ -21,6 +21,9 @@ inputs:
   policy:
     description: The expected check-policy fingerprint (quietloop policy shows it). When set, a run whose check config differs is blocked. Pass it from a protected repository variable, not from a file the pull request can change.
     default: ""
+  strict:
+    description: Fail on any tamper finding (a deleted or skipped test, a weakened assertion or setting), whatever the repo's config says.
+    default: "false"
   attest:
     description: Sign the receipt with a GitHub artifact attestation. Needs the job permissions id-token write and attestations write.
     default: "false"
@@ -56,9 +59,10 @@ runs:
         QUIETLOOP_PROFILE: ${{ inputs.profile }}
         QUIETLOOP_BASE: ${{ inputs.base }}
         QUIETLOOP_POLICY_SHA256: ${{ inputs.policy }}
+        QUIETLOOP_STRICT: ${{ inputs.strict }}
       run: |
         set +e
-        node "$GITHUB_ACTION_PATH/bin/quietloop.mjs" ci $QUIETLOOP_PROFILE --base "$QUIETLOOP_BASE"
+        node "$GITHUB_ACTION_PATH/bin/quietloop.mjs" ci $QUIETLOOP_PROFILE --base "$QUIETLOOP_BASE" $([ "$QUIETLOOP_STRICT" = "true" ] && echo --strict)
         echo "exit-code=$?" >> "$GITHUB_OUTPUT"
 
     # Only the receipt files are uploaded. Check logs never leave the runner.
