@@ -153,8 +153,9 @@ export function buildReceipt(root: string, { base: ref, baseName, earlier = [], 
   if (!found) throw new Error(`Unknown base: ${ref}`); // must not pass for a clean comparison
   const base = found.commit;
   const label = baseName ?? found.label;
-  const findings = new Map([...earlier, ...guard(root, guardSettings(root, base), base)].map((f) => [f.key, f]));
-  const tamper = [...findings.values()].map(({ id, file, line, detail }) => ({ id, file, line, detail }));
+  const now = guard(root, guardSettings(root, base), base);
+  const same = new Set(now.map((f) => f.key));
+  const tamper = [...earlier.filter((f) => !same.has(f.key)), ...now].map(({ id, file, line, detail }) => ({ id, file, line, detail }));
   const pin = pinStatus(root, project);
   const reviewed = Boolean(state.reviewed && state.reviewed.startsWith(snap.tree));
   const head = git(root, ["rev-parse", "HEAD"]);

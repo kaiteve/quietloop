@@ -14,7 +14,7 @@ import {
   toMarkdown,
   verdictOf,
   verifyReceiptCommand
-} from "./chunks/chunk-FANGOADT.js";
+} from "./chunks/chunk-LHJ4N2DP.js";
 import "./chunks/chunk-H4MDXLC2.js";
 import "./chunks/chunk-MQXWDRV2.js";
 import "./chunks/chunk-EJIHLYZC.js";

@@ -80,3 +80,12 @@ test("with block: true, a job that puts the deleted test back does not hide the 
   assert.ok(receipt.tamper.some((f) => f.id === "test-deleted"));
   assert.notEqual(receipt.verdict, "verified");
 }));
+
+test("the ci receipt lists every finding, also two alike in one file", using(FILES, (dir) => {
+  git(dir, "switch", "-qc", "work");
+  write(dir, "src.js", "// eslint-disable-next-line\na();\n// eslint-disable-next-line\nb();\n");
+  git(dir, "add", "-A"); git(dir, "commit", "-qm", "work");
+  ql(dir, "ci", "--base", "main", "--out", ".claude/state/out");
+  const { tamper } = JSON.parse(readFileSync(path.join(dir, ".claude/state/out/quietloop-receipt.json"), "utf8"));
+  assert.deepEqual(tamper.map((f) => f.line), [1, 3]);
+}));

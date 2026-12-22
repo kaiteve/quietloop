@@ -29,6 +29,7 @@ function contains(root: string, commit: string, from: string[], tree: string): b
  * Records the tests a full pass ran and returns a sharp drop. The highest count stays the measure, so shrinking in
  * small steps is seen. A lower count replaces it only once the change that caused it is merged: the base has moved
  * and contains that change. Even then only that count is accepted, not whatever the current run has.
+ * Known limit: a run made smaller from outside the code is accepted once other file changes were merged since.
  */
 export function compareCounts(root: string, state: State, job: string, tests: TestCounts, command: string, base: string, tree: string): Narrowed | undefined {
   const ran = tests.total - tests.skipped;

@@ -6,7 +6,7 @@ import {
   buildReceipt,
   inToto,
   toMarkdown
-} from "./chunk-FANGOADT.js";
+} from "./chunk-LHJ4N2DP.js";
 import {
   check,
   guard,
