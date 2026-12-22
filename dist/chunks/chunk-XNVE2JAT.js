@@ -9,7 +9,7 @@ import {
 } from "./chunk-Z7E7TLLQ.js";
 import {
   compareCounts
-} from "./chunk-CCBYSUWP.js";
+} from "./chunk-ZYCJVVOX.js";
 import {
   matcher
 } from "./chunk-2SV4D4QF.js";
@@ -96,6 +96,7 @@ function named(changed, where, cwd) {
 
 // src/gate.ts
 var DEFAULT_MAX_LINES = 40;
+var ALL_LINES = 1e5;
 var TAIL_LINES = 25;
 var sha1 = (s) => createHash("sha1").update(s).digest("hex");
 function git(args, opts = {}) {
@@ -672,7 +673,7 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
       if (flaky) delete state.passed[plan.slot];
       else state.passed[plan.slot] = plan.key;
       if (flaky && !job.optional) flakyJobs.push(name);
-      const narrowed = tests && !plan.slot.includes("@") ? compareCounts(root, state, name, tests, plan.command, change().since.commit) : void 0;
+      const narrowed = tests && !plan.slot.includes("@") ? compareCounts(root, state, name, tests, plan.command, findBase(root).commit) : void 0;
       if (!plan.slot.includes("@")) (state.proof ??= {})[name] = { key: plan.key, at: (/* @__PURE__ */ new Date()).toISOString(), secs, flaky: flaky || void 0, cmd: plan.command, exit: r.code, output: r.output, tests, tool: plan.tool, narrowed };
       delete state.failed[plan.slot];
       delete state.failedIn?.[plan.slot];
@@ -697,7 +698,7 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
       state.failed[plan.slot] = plan.key;
     }
     if (!job.optional) state.red = { tree: snap.tree, jobs: [.../* @__PURE__ */ new Set([...state.red?.tree === snap.tree ? state.red.jobs : [], name])] };
-    if (plan.key && r) (state.failedIn ??= {})[plan.slot] = { key: plan.key, where: failedIn(x.parsed, extractErrors(r.log, opts.maxLines).lines).slice(0, 100) };
+    if (plan.key && r) (state.failedIn ??= {})[plan.slot] = { key: plan.key, where: failedIn(x.parsed, extractErrors(r.log, ALL_LINES).lines) };
     saveState(root, state);
     if (attempt <= job.retries && !r?.timedOut && !x.error) {
       const line2 = `  ${name.padEnd(pad)}  RETRY after a failure (attempt ${attempt} of ${job.retries + 1})`;

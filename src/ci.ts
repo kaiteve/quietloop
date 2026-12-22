@@ -1,6 +1,7 @@
 // `quietloop ci`: run the checks in CI, then write a receipt for exactly this code.
 //   quietloop ci [profile=full] [--base <ref>] [--out <dir>] [--force] [--strict]
-// --strict also fails on any tamper finding, whatever the config says, and on a receipt that is not verified.
+// --strict also fails on any tamper finding, whatever the config says (guard off and allow lists are ignored),
+// and on a receipt that is not verified. With nothing to compare with it exits 2.
 // Writes quietloop-receipt.json, quietloop-receipt.intoto.json and quietloop-receipt.md to --out
 // (default: $RUNNER_TEMP/quietloop on GitHub Actions, else .claude/state). On GitHub Actions it also writes
 // the job summary, an annotation per failed check or tamper finding, and the step outputs verdict / receipt.
@@ -10,7 +11,8 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { check, parseArgs, type CheckOptions } from "./gate.js";
-import { blocks, guardSettings } from "./guard-base.js";
+import { blocks, findBase, guardSettings } from "./guard-base.js";
+import { guard } from "./guard.js";
 import { buildReceipt, inToto, toMarkdown, VERDICT, type Receipt } from "./receipt.js";
 
 const mergeBase = (root: string, ref: string): string | null => {
@@ -59,6 +61,11 @@ export async function ciCommand(root: string, args: string[], env: NodeJS.Proces
   }
   if (!base) base = defaultBase(env);
   else if (/^0+$/.test(base)) base = null;
+  if (strict && !base) {
+    const found = findBase(root).commit;
+    if (found === "HEAD") { console.error("quietloop ci --strict has nothing to compare this code with: pass --base <ref>."); return 2; }
+    base = found;
+  }
   if (base && !mergeBase(root, base)) {
     console.error(`Can't compare with ${base}: it is not in this clone. On GitHub Actions use actions/checkout with fetch-depth: 0.`);
     return 2;
@@ -97,7 +104,10 @@ export async function ciCommand(root: string, args: string[], env: NodeJS.Proces
   if (env.GITHUB_ACTIONS === "true") for (const line of annotations(r, failedChecks, block)) console.log(line);
   if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `verdict=${r.verdict}\nreceipt=${file("json")}\nreceipt-dir=${dir}\n`);
   console.log(`RECEIPT: ${VERDICT[r.verdict]} (tree ${r.code.tree.slice(0, 12)}), written to ${dir}`);
-  const refused = strict ? [...(r.tamper.length ? [`${r.tamper.length} tamper finding(s)`] : []), ...(r.verdict === "not-verified" ? r.reasons : [])] : [];
+  // Judged with the guard's defaults too, so the change being judged can't switch the guard off or allow itself.
+  const strictly = strict ? guard(root, [{}], mergeBase(root, base!)!) : [];
+  const findings = new Set([...r.tamper, ...strictly].map((f) => `${f.id}|${f.file}|${f.line}`)).size;
+  const refused = strict ? [...(findings ? [`${findings} tamper finding(s)`] : []), ...(r.verdict === "not-verified" ? r.reasons : [])] : [];
   if (refused.length) console.log(`STRICT: failed on ${refused.join("; ")}`);
   return !checksOk || (block && r.tamper.length > 0) || refused.length ? 1 : 0;
 }

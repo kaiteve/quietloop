@@ -31,3 +31,11 @@ test("an older flaky test only warns", using(FILES, (dir) => {
   assert.equal(again.status, 0);
   assert.match(again.stdout, /FLAKY/);
 }));
+
+const NOISY = CHECK.replace('console.log("FAIL test/a.test.js > adds");', 'console.log("Error: setup"); console.log("Error: worker"); console.log("FAIL test/a.test.js > adds");');
+test("showing fewer error lines does not hide which test was flaky", using({ ...FILES, "check.cjs": NOISY }, (dir) => {
+  git(dir, "switch", "-qc", "work");
+  write(dir, "test/a.test.js", "// v2\n");
+  ql(dir, "full", "--max-lines", "1");
+  assert.equal(ql(dir, "full", "--max-lines", "1").status, 1);
+}));

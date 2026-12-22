@@ -114,7 +114,7 @@ export interface State {
   proof?: Record<string, Proof>;
   claims?: Record<string, Claim>;
   /** Tests run at the last full pass of each job; droppedAt is the base commit a sharp drop was flagged against. */
-  counts?: Record<string, { ran: number; command: string; droppedAt?: string }>;
+  counts?: Record<string, { ran: number; command: string; base: string; droppedAt?: string }>;
   /** Where each job's last failure was, to tell whether a test that then passes is one changed here. */
   failedIn?: Record<string, { key: string; where: string[] }>;
   reviewed?: string | null;

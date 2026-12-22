@@ -34,6 +34,8 @@ import type { GuardConfig, Job, Narrowed, Project, State, TamperFinding, TestCou
 export { globToRegExp, matcher } from "./glob.js";
 
 const DEFAULT_MAX_LINES = 40;
+/** For decisions: what was shown (--max-lines) must not decide what counts. */
+const ALL_LINES = 100_000;
 const TAIL_LINES = 25;
 const sha1 = (s: string | Buffer) => createHash("sha1").update(s).digest("hex");
 
@@ -744,7 +746,7 @@ async function runChecks(
       else state.passed[plan.slot] = plan.key;
       if (flaky && !job.optional) flakyJobs.push(name);
       // Evidence for `quietloop receipt`: when this full check last passed on these exact inputs.
-      const narrowed = tests && !plan.slot.includes("@") ? compareCounts(root, state, name, tests, plan.command, change().since.commit) : undefined;
+      const narrowed = tests && !plan.slot.includes("@") ? compareCounts(root, state, name, tests, plan.command, findBase(root).commit) : undefined;
       if (!plan.slot.includes("@")) (state.proof ??= {})[name] = { key: plan.key, at: new Date().toISOString(), secs, flaky: flaky || undefined, cmd: plan.command, exit: r!.code, output: r!.output, tests, tool: plan.tool, narrowed };
       delete state.failed[plan.slot];
       delete state.failedIn?.[plan.slot];
@@ -768,7 +770,7 @@ async function runChecks(
     }
     if (plan.key) { delete state.passed[plan.slot]; state.failed[plan.slot] = plan.key; }
     if (!job.optional) state.red = { tree: snap.tree, jobs: [...new Set([...(state.red?.tree === snap.tree ? state.red.jobs : []), name])] };
-    if (plan.key && r) (state.failedIn ??= {})[plan.slot] = { key: plan.key, where: failedIn(x.parsed, extractErrors(r.log, opts.maxLines).lines).slice(0, 100) };
+    if (plan.key && r) (state.failedIn ??= {})[plan.slot] = { key: plan.key, where: failedIn(x.parsed, extractErrors(r.log, ALL_LINES).lines) };
     saveState(root, state);
     if (attempt <= job.retries && !r?.timedOut && !x.error) {
       const line = `  ${name.padEnd(pad)}  RETRY after a failure (attempt ${attempt} of ${job.retries + 1})`;

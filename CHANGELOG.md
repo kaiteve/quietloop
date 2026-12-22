@@ -2,7 +2,7 @@
 
 ## 0.22.0
 
-- **CI can block a pull request that deletes tests.** `quietloop ci --strict`, and `strict: "true"` on the GitHub Action, fail on any tamper finding and on a receipt that is not verified, whatever the repo's config says. `examples/quietloop-strict.yml` is a ready-to-copy workflow; make its check required so it stops the merge.
+- **CI can block a pull request that deletes tests.** `quietloop ci --strict`, and `strict: "true"` on the GitHub Action, fail on any tamper finding and on a receipt that is not verified, whatever the repo's config says (a switched-off guard and allow lists are ignored). With nothing to compare with, it exits 2. `examples/quietloop-strict.yml` is a ready-to-copy workflow; make its check required so it stops the merge.
 - **Fixed:** `quietloop ci` exited 2 with `Unknown workflow: full` when the config defined jobs but no workflows.
 
 ## 0.21.0

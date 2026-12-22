@@ -6,13 +6,15 @@ import {
   buildReceipt,
   inToto,
   toMarkdown
-} from "./chunk-667D4WOU.js";
+} from "./chunk-EAQRDPJL.js";
 import {
   check,
+  guard,
   parseArgs
-} from "./chunk-5LPNBMBC.js";
+} from "./chunk-XNVE2JAT.js";
 import {
   blocks,
+  findBase,
   guardSettings
 } from "./chunk-Q5SN6WXK.js";
 
@@ -60,6 +62,14 @@ async function ciCommand(root, args, env = process.env) {
   }
   if (!base) base = defaultBase(env);
   else if (/^0+$/.test(base)) base = null;
+  if (strict && !base) {
+    const found = findBase(root).commit;
+    if (found === "HEAD") {
+      console.error("quietloop ci --strict has nothing to compare this code with: pass --base <ref>.");
+      return 2;
+    }
+    base = found;
+  }
   if (base && !mergeBase(root, base)) {
     console.error(`Can't compare with ${base}: it is not in this clone. On GitHub Actions use actions/checkout with fetch-depth: 0.`);
     return 2;
@@ -104,7 +114,9 @@ receipt=${file("json")}
 receipt-dir=${dir}
 `);
   console.log(`RECEIPT: ${VERDICT[r.verdict]} (tree ${r.code.tree.slice(0, 12)}), written to ${dir}`);
-  const refused = strict ? [...r.tamper.length ? [`${r.tamper.length} tamper finding(s)`] : [], ...r.verdict === "not-verified" ? r.reasons : []] : [];
+  const strictly = strict ? guard(root, [{}], mergeBase(root, base)) : [];
+  const findings = new Set([...r.tamper, ...strictly].map((f) => `${f.id}|${f.file}|${f.line}`)).size;
+  const refused = strict ? [...findings ? [`${findings} tamper finding(s)`] : [], ...r.verdict === "not-verified" ? r.reasons : []] : [];
   if (refused.length) console.log(`STRICT: failed on ${refused.join("; ")}`);
   return !checksOk || block && r.tamper.length > 0 || refused.length ? 1 : 0;
 }

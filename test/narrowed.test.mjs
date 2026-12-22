@@ -53,3 +53,26 @@ test("a small change in the count is not flagged", using(FILES, (dir) => {
   write(dir, "count.txt", "18");
   assert.doesNotMatch(ql(dir, "full").stdout, /NARROWED/);
 }));
+
+test("shrinking a little at a time is still flagged", using(FILES, (dir) => {
+  ql(dir, "full");
+  write(dir, "count.txt", "17");
+  assert.doesNotMatch(ql(dir, "full").stdout, /NARROWED/);
+  write(dir, "count.txt", "14");
+  assert.match(ql(dir, "full").stdout, /NARROWED: test ran 14 test\(s\), 20 before/);
+}));
+
+test("main moving on does not accept a narrowed run on a branch", using(FILES, (dir) => {
+  ql(dir, "full");
+  git(dir, "switch", "-qc", "work");
+  write(dir, "count.txt", "3");
+  commit(dir, "narrow");
+  ql(dir, "full");
+  git(dir, "switch", "-q", "main");
+  write(dir, "elsewhere.txt", "x");
+  commit(dir, "main moves");
+  git(dir, "switch", "-q", "work");
+  git(dir, "merge", "-q", "--no-edit", "main");
+  ql(dir, "full");
+  assert.equal(receipt(dir).verdict, "verified-with-findings");
+}));

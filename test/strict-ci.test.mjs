@@ -29,3 +29,19 @@ test("the action and the example workflow use it", () => {
   assert.match(read("action.yml"), /strict:[\s\S]*--strict/);
   assert.match(read("examples/quietloop-strict.yml"), /strict: "true"/);
 });
+
+test("strict ci ignores a change that switches the guard off or allows the finding", using(FILES, (dir) => {
+  git(dir, "switch", "-qc", "work");
+  rmSync(path.join(dir, "test", "a.test.js"));
+  write(dir, "quietloop.yml", FILES["quietloop.yml"] + 'guard:\n  enabled: false\n  allow: ["*"]\n');
+  git(dir, "add", "-A"); git(dir, "commit", "-qm", "drop test and guard");
+  assert.equal(ql(dir, "ci", "--base", "main", "--strict").status, 1);
+}));
+
+test("strict ci with nothing to compare with fails closed", using(FILES, (dir) => {
+  rmSync(path.join(dir, "test", "a.test.js"));
+  git(dir, "commit", "-qam", "drop test");
+  const r = ql(dir, "ci", "--strict");
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /--base/);
+}));
