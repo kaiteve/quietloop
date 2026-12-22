@@ -69,3 +69,14 @@ test("a job that moves the base branch or restores the test does not hide the de
     })();
   }
 });
+
+test("with block: true, a job that puts the deleted test back does not hide the deletion", using({ ...FILES, "quietloop.yml": "version: 1\njobs:\n  test:\n    shell: git checkout -q main -- test\nguard:\n  block: true\n" }, (dir) => {
+  git(dir, "switch", "-qc", "work");
+  rmSync(path.join(dir, "test", "a.test.js"));
+  git(dir, "commit", "-qam", "drop test");
+  const r = ql(dir, "ci", "--base", "main", "--out", ".claude/state/out");
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  const receipt = JSON.parse(readFileSync(path.join(dir, ".claude/state/out/quietloop-receipt.json"), "utf8"));
+  assert.ok(receipt.tamper.some((f) => f.id === "test-deleted"));
+  assert.notEqual(receipt.verdict, "verified");
+}));

@@ -20,7 +20,7 @@ import { loadProject, sha256 } from "./config.js";
 import { pinStatus, workflowFingerprint } from "./policy.js";
 import { readJUnit } from "./adapters/junit.js";
 import { VERSION } from "./meta.js";
-import type { Narrowed, OutputDigest, Project, TestCounts } from "./types.js";
+import type { TamperFinding, Narrowed, OutputDigest, Project, TestCounts } from "./types.js";
 
 export const STATEMENT_TYPE = "https://in-toto.io/Statement/v1";
 export const PREDICATE_TYPE = "https://github.com/litsense-labs/quietloop/receipt/v3";
@@ -109,7 +109,7 @@ export function verdictOf(checks: ReceiptCheck[], pin: "none" | "match" | "misma
 }
 
 /** The receipt as data. Pure apart from reading git, the config, quietloop's saved state and the environment. */
-export function buildReceipt(root: string, { base: ref, baseName, workflow }: { base?: string; baseName?: string; workflow?: string } = {}): Receipt {
+export function buildReceipt(root: string, { base: ref, baseName, earlier = [], workflow }: { base?: string; baseName?: string; /** Findings from before the jobs ran. */ earlier?: TamperFinding[]; workflow?: string } = {}): Receipt {
   const project = loadProject(root);
   const snap = snapshot(root);
   const state = loadState(root);
@@ -153,7 +153,8 @@ export function buildReceipt(root: string, { base: ref, baseName, workflow }: { 
   if (!found) throw new Error(`Unknown base: ${ref}`); // must not pass for a clean comparison
   const base = found.commit;
   const label = baseName ?? found.label;
-  const tamper = guard(root, guardSettings(root, base), base).map(({ id, file, line, detail }) => ({ id, file, line, detail }));
+  const findings = new Map([...earlier, ...guard(root, guardSettings(root, base), base)].map((f) => [f.key, f]));
+  const tamper = [...findings.values()].map(({ id, file, line, detail }) => ({ id, file, line, detail }));
   const pin = pinStatus(root, project);
   const reviewed = Boolean(state.reviewed && state.reviewed.startsWith(snap.tree));
   const head = git(root, ["rev-parse", "HEAD"]);

@@ -7,7 +7,7 @@ import {
   loadState,
   saveState,
   snapshot
-} from "./chunk-7ZF2UIAN.js";
+} from "./chunk-H4MDXLC2.js";
 import {
   stuckIn
 } from "./chunk-MQXWDRV2.js";
@@ -80,7 +80,7 @@ function verdictOf(checks, pin, tamperCount) {
   const claimed = required.filter((c) => c.result === "pass" && c.evidence === "claimed");
   return !allPass || pin === "mismatch" ? "not-verified" : tamperCount || checks.some((c) => c.narrowed) ? "verified-with-findings" : claimed.length ? "verified-with-claims" : "verified";
 }
-function buildReceipt(root, { base: ref, baseName, workflow } = {}) {
+function buildReceipt(root, { base: ref, baseName, earlier = [], workflow } = {}) {
   const project = loadProject(root);
   const snap = snapshot(root);
   const state = loadState(root);
@@ -124,7 +124,8 @@ function buildReceipt(root, { base: ref, baseName, workflow } = {}) {
   if (!found) throw new Error(`Unknown base: ${ref}`);
   const base = found.commit;
   const label = baseName ?? found.label;
-  const tamper = guard(root, guardSettings(root, base), base).map(({ id, file, line, detail }) => ({ id, file, line, detail }));
+  const findings = new Map([...earlier, ...guard(root, guardSettings(root, base), base)].map((f) => [f.key, f]));
+  const tamper = [...findings.values()].map(({ id, file, line, detail }) => ({ id, file, line, detail }));
   const pin = pinStatus(root, project);
   const reviewed = Boolean(state.reviewed && state.reviewed.startsWith(snap.tree));
   const head = git(root, ["rev-parse", "HEAD"]);

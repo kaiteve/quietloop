@@ -9,7 +9,7 @@ import {
 } from "./chunk-MQXWDRV2.js";
 import {
   compareCounts
-} from "./chunk-QBMKVTN6.js";
+} from "./chunk-EJIHLYZC.js";
 import {
   matcher
 } from "./chunk-RRZVXTQ4.js";
@@ -453,6 +453,7 @@ function planJob(root, project, job, snap, changed, state) {
   const files = all.files.filter(match);
   const gone = all.gone.filter(match).length;
   if (gone) return { ...asFull, whole: `${gone} file(s) deleted or renamed: ran the full job` };
+  if (!files.length && state.failed[name] === fullKey) return { ...asFull, whole: "failed on this code before: ran the full job" };
   if (!files.length) return { ...asFull, slot: `${name}@changed`, key: void 0, noChanges: true, uncommittedOnly: all.uncommittedOnly };
   if (files.reduce((n, f) => n + f.length + 3, 0) > MAX_NAMES[c.kind === "shell" ? "shell" : "argv"]) return { ...asFull, whole: "too many changed files for one command: ran the full job" };
   const changedKey = (command) => keyOf({ ...fullParts, command, mode: "changed" });
@@ -682,6 +683,7 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
       const mine = flaky && !job.optional ? named(changedTests(root, change().since.commit, change().settings), earlier?.key === plan.key ? earlier.where : [], job.cwd) : [];
       if (mine.length) {
         delete state.passed[plan.slot];
+        if (!plan.slot.includes("@")) delete state.fullPass?.[name];
         state.red = { tree: snap.tree, jobs: [.../* @__PURE__ */ new Set([...state.red?.tree === snap.tree ? state.red.jobs : [], name])] };
         saveState(root, state);
         const line3 = `  ${name.padEnd(pad)}  FAIL ${secs}s${scope}${testsNote} (flaky test changed on this branch: ${mine.join(", ")}) full log: ${rel}`;
@@ -721,6 +723,7 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
       delete state.passed[plan.slot];
       state.failed[plan.slot] = plan.key;
     }
+    if (!plan.slot.includes("@")) delete state.fullPass?.[name];
     if (!job.optional) state.red = { tree: snap.tree, jobs: [.../* @__PURE__ */ new Set([...state.red?.tree === snap.tree ? state.red.jobs : [], name])] };
     if (plan.key && r) (state.failedIn ??= {})[plan.slot] = { key: plan.key, where: failedIn(x.parsed, extractErrors(r.log, ALL_LINES).lines) };
     saveState(root, state);

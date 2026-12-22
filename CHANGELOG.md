@@ -7,7 +7,7 @@ The first release on npm since 0.13.3. It includes everything listed under 0.14.
 - **Fixed: `--changed` could pass broken code.** It looked only at uncommitted changes, so work that was already committed was skipped as `no related changes`, also by the Claude Code finish hook. It now looks at everything changed since the job's last full pass, or since the branch left main. Where there is neither, a `NOTE` says only uncommitted changes were looked at.
 - **Fixed: a deleted or renamed file was ignored by `--changed`.** The whole job now runs, because what used the file may be broken. It also runs when there are too many changed files for one command line.
 - **Fixed: a narrowed test run could become the normal count without being merged,** when the base branch moved for another reason. A lower count is now accepted only once the base contains the change that caused it.
-- **Fixed: `quietloop ci --strict` could compare the code with itself** and find nothing. It now exits 2. The commit compared with is fixed, and strict findings are collected, before any job runs, so a job can't move the branch or put a deleted test back.
+- **Fixed: `quietloop ci --strict` could compare the code with itself** and find nothing. It now exits 2. The commit compared with is fixed, and strict findings are collected, before any job runs, so a job can't move the branch or put a deleted test back. The same holds for `guard: { block: true }`.
 - **Fixed: `quietloop digest` blamed the workflow file when jobs were cancelled.** It now names the cancelled jobs.
 
 ## 0.22.0

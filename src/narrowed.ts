@@ -8,15 +8,19 @@ export const NARROWED_BELOW = 0.8;
 
 const git = (root: string, args: string[]) => spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
 
-/** Whether `commit` holds every file change between `from` and `tree`. */
-function contains(root: string, commit: string, from: string, tree: string): boolean {
+/**
+ * Whether `commit` holds every file change between `from` and `tree`. No change at all is not a yes: then something
+ * outside the code (an environment variable) made the run smaller, and no merge can have approved that.
+ */
+function contains(root: string, commit: string, from: string[], tree: string): boolean {
   const names = (a: string, b: string): string[] | null => {
     const r = git(root, ["diff", "--name-only", "--no-renames", "-z", a, b, "--"]);
     return r.status === 0 ? r.stdout.split("\0").filter(Boolean) : null;
   };
-  const changed = names(from, tree);
+  let changed: string[] | null = null;
+  for (const f of from) changed ??= names(f, tree); // git may have cleaned up an old tree
   const missing = names(commit, tree);
-  if (!changed || !missing) return false;
+  if (!changed?.length || !missing) return false;
   const not = new Set(missing);
   return !changed.some((f) => not.has(f));
 }
@@ -33,11 +37,11 @@ export function compareCounts(root: string, state: State, job: string, tests: Te
   const counts = (state.counts ??= {});
   let seen = counts[job];
   const low = seen?.low;
-  if (low && low.base !== commit && contains(root, commit, low.base, low.tree)) seen = { ran: low.ran, command: low.command };
+  if (low && low.base !== commit && contains(root, commit, [seen!.tree, low.base], low.tree)) seen = { ran: low.ran, command: low.command, tree: low.tree };
   if (!seen || ran >= seen.ran) {
-    counts[job] = { ran, command };
+    counts[job] = { ran, command, tree };
     return undefined;
   }
-  counts[job] = { ran: seen.ran, command: seen.command, low: { ran, command, base: commit, tree } };
+  counts[job] = { ran: seen.ran, command: seen.command, tree: seen.tree, low: { ran, command, base: commit, tree } };
   return ran < seen.ran * NARROWED_BELOW ? { was: seen.ran, now: ran, wasCommand: seen.command } : undefined;
 }

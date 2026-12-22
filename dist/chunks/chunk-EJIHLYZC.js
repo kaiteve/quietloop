@@ -11,9 +11,10 @@ function contains(root, commit, from, tree) {
     const r = git(root, ["diff", "--name-only", "--no-renames", "-z", a, b, "--"]);
     return r.status === 0 ? r.stdout.split("\0").filter(Boolean) : null;
   };
-  const changed = names(from, tree);
+  let changed = null;
+  for (const f of from) changed ??= names(f, tree);
   const missing = names(commit, tree);
-  if (!changed || !missing) return false;
+  if (!changed?.length || !missing) return false;
   const not = new Set(missing);
   return !changed.some((f) => not.has(f));
 }
@@ -24,12 +25,12 @@ function compareCounts(root, state, job, tests, command, base, tree) {
   const counts = state.counts ??= {};
   let seen = counts[job];
   const low = seen?.low;
-  if (low && low.base !== commit && contains(root, commit, low.base, low.tree)) seen = { ran: low.ran, command: low.command };
+  if (low && low.base !== commit && contains(root, commit, [seen.tree, low.base], low.tree)) seen = { ran: low.ran, command: low.command, tree: low.tree };
   if (!seen || ran >= seen.ran) {
-    counts[job] = { ran, command };
+    counts[job] = { ran, command, tree };
     return void 0;
   }
-  counts[job] = { ran: seen.ran, command: seen.command, low: { ran, command, base: commit, tree } };
+  counts[job] = { ran: seen.ran, command: seen.command, tree: seen.tree, low: { ran, command, base: commit, tree } };
   return ran < seen.ran * NARROWED_BELOW ? { was: seen.ran, now: ran, wasCommand: seen.command } : void 0;
 }
 

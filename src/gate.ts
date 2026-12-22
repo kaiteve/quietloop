@@ -465,6 +465,8 @@ function planJob(root: string, project: Project, job: Job, snap: Snapshot, chang
   const gone = all.gone.filter(match).length;
   // A file that is gone can't be passed to a command, and what used it may be broken now.
   if (gone) return { ...asFull, whole: `${gone} file(s) deleted or renamed: ran the full job` };
+  // Nothing to run on is a skip, but not over a full run that failed on this very code.
+  if (!files.length && state.failed[name] === fullKey) return { ...asFull, whole: "failed on this code before: ran the full job" };
   if (!files.length) return { ...asFull, slot: `${name}@changed`, key: undefined, noChanges: true, uncommittedOnly: all.uncommittedOnly };
   if (files.reduce((n, f) => n + f.length + 3, 0) > MAX_NAMES[c.kind === "shell" ? "shell" : "argv"]) return { ...asFull, whole: "too many changed files for one command: ran the full job" };
   const changedKey = (command: string) => keyOf({ ...fullParts, command, mode: "changed" });
@@ -767,6 +769,7 @@ async function runChecks(
       if (mine.length) {
         // Stays recorded as failed on this code, so running it again does not turn it green.
         delete state.passed[plan.slot];
+        if (!plan.slot.includes("@")) delete state.fullPass?.[name];
         state.red = { tree: snap.tree, jobs: [...new Set([...(state.red?.tree === snap.tree ? state.red.jobs : []), name])] };
         saveState(root, state);
         const line = `  ${name.padEnd(pad)}  FAIL ${secs}s${scope}${testsNote} (flaky test changed on this branch: ${mine.join(", ")}) full log: ${rel}`;
@@ -807,6 +810,7 @@ async function runChecks(
       return { status: "succeeded" };
     }
     if (plan.key) { delete state.passed[plan.slot]; state.failed[plan.slot] = plan.key; }
+    if (!plan.slot.includes("@")) delete state.fullPass?.[name];
     if (!job.optional) state.red = { tree: snap.tree, jobs: [...new Set([...(state.red?.tree === snap.tree ? state.red.jobs : []), name])] };
     if (plan.key && r) (state.failedIn ??= {})[plan.slot] = { key: plan.key, where: failedIn(x.parsed, extractErrors(r.log, ALL_LINES).lines) };
     saveState(root, state);

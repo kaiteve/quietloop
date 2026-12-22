@@ -6,12 +6,12 @@ import {
   buildReceipt,
   inToto,
   toMarkdown
-} from "./chunk-QNBYMQYO.js";
+} from "./chunk-FANGOADT.js";
 import {
   check,
   guard,
   parseArgs
-} from "./chunk-7ZF2UIAN.js";
+} from "./chunk-H4MDXLC2.js";
 import {
   blocks,
   findBase,
@@ -94,6 +94,8 @@ async function ciCommand(root, args, env = process.env) {
   }
   opts.guardBase = start ?? "HEAD";
   opts.guardBaseName = base ?? "HEAD";
+  const settings = guardSettings(root, opts.guardBase);
+  const earlier = guard(root, settings, opts.guardBase);
   const strictly = strict ? guard(root, [{}], start) : [];
   let checksOk;
   let failedChecks = [];
@@ -106,7 +108,7 @@ async function ciCommand(root, args, env = process.env) {
     return 2;
   }
   if (!base) console.log("No earlier commit to compare with (a new branch?): the tamper guard looked only at uncommitted changes.");
-  const r = buildReceipt(root, { base: start ?? "HEAD", baseName: base ?? "HEAD", workflow: opts.targets.length === 1 ? opts.targets[0] : void 0 });
+  const r = buildReceipt(root, { base: start ?? "HEAD", baseName: base ?? "HEAD", earlier, workflow: opts.targets.length === 1 ? opts.targets[0] : void 0 });
   const dir = path.resolve(root, out ?? (env.RUNNER_TEMP ? path.join(env.RUNNER_TEMP, "quietloop") : path.join(".claude", "state")));
   mkdirSync(dir, { recursive: true });
   const file = (ext) => path.join(dir, `quietloop-receipt.${ext}`);
@@ -114,7 +116,7 @@ async function ciCommand(root, args, env = process.env) {
   writeFileSync(file("json"), JSON.stringify(r, null, 2) + "\n");
   writeFileSync(file("intoto.json"), JSON.stringify(inToto(r), null, 2) + "\n");
   writeFileSync(file("md"), md);
-  const block = strict || blocks(guardSettings(root, start ?? "HEAD"));
+  const block = strict || blocks(settings);
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, md + "\n");
   if (env.GITHUB_ACTIONS === "true") for (const line of annotations(r, failedChecks, block)) console.log(line);
   if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `verdict=${r.verdict}

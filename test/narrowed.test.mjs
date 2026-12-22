@@ -109,3 +109,22 @@ test("accepting a merged drop does not accept a further uncommitted one", using(
   write(dir, "count.txt", "2");
   assert.match(ql(dir, "full").stdout, /NARROWED: test ran 2 test\(s\), 10 before/);
 }));
+
+test("a drop that no file change explains is not accepted when main moves", using({ ...FILES, "check.cjs": CHECK.replace('"count.txt"', 'fs.existsSync(".claude/state/n") ? ".claude/state/n" : "count.txt"') }, (dir) => {
+  ql(dir, "full");
+  write(dir, ".claude/state/n", "3"); // like PYTEST_ADDOPTS: not part of the code
+  assert.match(ql(dir, "full", "--force").stdout, /NARROWED/);
+  write(dir, "elsewhere.txt", "x");
+  commit(dir, "main moves");
+  assert.match(ql(dir, "full").stdout, /NARROWED: test ran 3 test\(s\), 20 before/);
+}));
+
+test("a smaller suite pulled from main is accepted once main moves again", using(FILES, (dir) => {
+  ql(dir, "full");
+  write(dir, "count.txt", "3");
+  commit(dir, "someone removed tests");
+  assert.match(ql(dir, "full").stdout, /NARROWED/);
+  write(dir, "elsewhere.txt", "x");
+  commit(dir, "main moves");
+  assert.doesNotMatch(ql(dir, "full").stdout, /NARROWED/);
+}));

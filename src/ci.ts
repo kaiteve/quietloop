@@ -82,8 +82,10 @@ export async function ciCommand(root: string, args: string[], env: NodeJS.Proces
 
   opts.guardBase = start ?? "HEAD"; // the run and the receipt judge the same change
   opts.guardBaseName = base ?? "HEAD";
-  // Judged with the guard's defaults too, so the change being judged can't switch the guard off or allow itself;
-  // and before the jobs run, so they can't put back what the change removed.
+  // Judged before the jobs run, so they can't put back what the change removed.
+  const settings = guardSettings(root, opts.guardBase);
+  const earlier = guard(root, settings, opts.guardBase);
+  // Strict also uses the guard's defaults, so the change being judged can't switch the guard off or allow itself.
   const strictly = strict ? guard(root, [{}], start!) : [];
 
   let checksOk: boolean;
@@ -99,7 +101,7 @@ export async function ciCommand(root: string, args: string[], env: NodeJS.Proces
   if (!base) console.log("No earlier commit to compare with (a new branch?): the tamper guard looked only at uncommitted changes.");
 
   // The receipt is built before any file is written, so its tree is the code that was checked.
-  const r = buildReceipt(root, { base: start ?? "HEAD", baseName: base ?? "HEAD", workflow: opts.targets.length === 1 ? opts.targets[0] : undefined });
+  const r = buildReceipt(root, { base: start ?? "HEAD", baseName: base ?? "HEAD", earlier, workflow: opts.targets.length === 1 ? opts.targets[0] : undefined });
   const dir = path.resolve(root, out ?? (env.RUNNER_TEMP ? path.join(env.RUNNER_TEMP, "quietloop") : path.join(".claude", "state")));
   mkdirSync(dir, { recursive: true });
   const file = (ext: string): string => path.join(dir, `quietloop-receipt.${ext}`);
@@ -108,7 +110,7 @@ export async function ciCommand(root: string, args: string[], env: NodeJS.Proces
   writeFileSync(file("intoto.json"), JSON.stringify(inToto(r), null, 2) + "\n");
   writeFileSync(file("md"), md);
 
-  const block = strict || blocks(guardSettings(root, start ?? "HEAD"));
+  const block = strict || blocks(settings);
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, md + "\n");
   if (env.GITHUB_ACTIONS === "true") for (const line of annotations(r, failedChecks, block)) console.log(line);
   if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `verdict=${r.verdict}\nreceipt=${file("json")}\nreceipt-dir=${dir}\n`);

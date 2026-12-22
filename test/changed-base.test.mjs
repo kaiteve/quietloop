@@ -84,3 +84,12 @@ test("the finish hook does not let a turn end on broken code it committed", usin
   assert.match(r.stdout, /"decision":\s*"block"/);
   assert.match(r.stdout, /a is wrong/);
 }));
+
+test("a job whose last full run failed on this code is not skipped", using({ ...FILES, "check.cjs": 'if (require("node:fs").existsSync(".claude/state/down")) { console.error("Error: database down"); process.exit(1); }\n' }, (dir) => {
+  assert.equal(ql(dir).status, 0);
+  write(dir, ".claude/state/down", ""); // outside the key, like a database
+  assert.equal(ql(dir, "--force").status, 1);
+  const r = ql(dir, "--changed");
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stdout, /failed on this code before: ran the full job/);
+}));
