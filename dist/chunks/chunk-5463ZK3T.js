@@ -36,10 +36,10 @@ function packageOf(bin) {
     return null;
   }
 }
-var isInside = (file, dir) => {
-  const rel = path.relative(real(dir), real(file));
-  return rel === "" || !rel.startsWith("..") && !path.isAbsolute(rel);
-};
+var isInside = (file, dir) => [path.resolve(file), path.join(real(path.dirname(file)), path.basename(file)), real(file)].some((f) => [path.resolve(dir), real(dir)].some((d) => {
+  const rel = path.relative(d, f);
+  return rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+}));
 function stepsAside(sub, cwd) {
   if (!runsAsPlugin()) return false;
   try {
@@ -47,7 +47,9 @@ function stepsAside(sub, cwd) {
     if (root && isInside(defaultSettingsPath(), root)) return false;
     return (installedHookCommands()[EVENTS[sub]] ?? []).some((c) => {
       const h = parseHookCommand(c);
-      return h?.sub === sub && existsSync(h.bin) && packageOf(h.bin) !== null && (!/[\\/]/.test(h.node) || existsSync(h.node));
+      if (h?.sub !== sub) return false;
+      const files = /[\\/]/.test(h.node) ? [h.bin, h.node] : [h.bin];
+      return files.every((f) => existsSync(f) && !(root && isInside(f, root))) && packageOf(h.bin) !== null;
     });
   } catch {
     return false;

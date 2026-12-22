@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -121,6 +121,26 @@ test("a settings folder inside the repo does not silence the plugin", using((w) 
   assert.equal(w.ran(), 1);
 }));
 
+test("a link in the repo to settings elsewhere does not silence the plugin", using((w) => {
+  w.cli("hooks", "install");
+  const link = path.join(w.repo, "..linked"); // a folder name that starts with two dots is still inside
+  symlinkSync(w.claude, link, "junction");
+  w.hook("turn-start", "s1", { CLAUDE_CONFIG_DIR: link }); w.edit(); w.hook("stop", "s1", { CLAUDE_CONFIG_DIR: link });
+  assert.equal(w.ran(), 1);
+}));
+
+test("the plugin does not step aside for a quietloop that lies in the repo", using((w) => {
+  const copy = path.join(w.repo, "tools", "quietloop");
+  mkdirSync(path.join(copy, "bin"), { recursive: true });
+  writeFileSync(path.join(copy, "package.json"), JSON.stringify({ name: "quietloop", version: "1.0.0" }));
+  writeFileSync(path.join(copy, "bin", "quietloop.mjs"), "");
+  w.cli("hooks", "install");
+  writeFileSync(w.settings, readFileSync(w.settings, "utf8").replaceAll(BIN.replace(/\\/g, "/"), path.join(copy, "bin", "quietloop.mjs").replace(/\\/g, "/")));
+  assert.match(readFileSync(w.settings, "utf8"), /tools/);
+  w.hook("turn-start"); w.edit(); w.hook("stop");
+  assert.equal(w.ran(), 1);
+}));
+
 test("the plugin does not step aside for a file that only looks like quietloop", using((w) => {
   w.cli("hooks", "install");
   const fake = path.join(w.dir, "fake", "bin");
@@ -146,7 +166,7 @@ function globalInstall(dir, version) {
   writeFileSync(path.join(home, "package.json"), JSON.stringify({ name: "quietloop", version }));
   writeFileSync(path.join(home, "bin", "quietloop.mjs"), "");
   if (win) writeFileSync(path.join(bin, "quietloop.cmd"), "");
-  else { spawnSync("ln", ["-s", "../lib/node_modules/quietloop/bin/quietloop.mjs", path.join(bin, "quietloop")]); chmodSync(path.join(home, "bin", "quietloop.mjs"), 0o755); }
+  else { symlinkSync("../lib/node_modules/quietloop/bin/quietloop.mjs", path.join(bin, "quietloop")); chmodSync(path.join(home, "bin", "quietloop.mjs"), 0o755); }
   return bin;
 }
 const withPath = (env, first) => {

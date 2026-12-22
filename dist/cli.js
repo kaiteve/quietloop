@@ -8,7 +8,7 @@ import {
 } from "./chunks/chunk-LSUCZEXF.js";
 import {
   setupCommand
-} from "./chunks/chunk-GEOCALEX.js";
+} from "./chunks/chunk-RWKLKI7K.js";
 import {
   serve
 } from "./chunks/chunk-R6ZM6PR3.js";
@@ -25,11 +25,11 @@ import {
 import "./chunks/chunk-43AC7OA2.js";
 import {
   doctorCommand
-} from "./chunks/chunk-GCXUK2D7.js";
+} from "./chunks/chunk-LASQ4OHR.js";
 import {
   pluginNotice,
   stepsAside
-} from "./chunks/chunk-LFEJYK3K.js";
+} from "./chunks/chunk-5463ZK3T.js";
 import {
   claudeDir,
   defaultSettingsPath,

@@ -20,10 +20,12 @@ function packageOf(bin: string): string | null {
   } catch { return null; }
 }
 
-const isInside = (file: string, dir: string): boolean => {
-  const rel = path.relative(real(dir), real(file));
-  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
-};
+/** Inside by its written path, by its folder's real path, or by its own real path: a link in the repo counts too. */
+const isInside = (file: string, dir: string): boolean =>
+  [path.resolve(file), path.join(real(path.dirname(file)), path.basename(file)), real(file)].some((f) => [path.resolve(dir), real(dir)].some((d) => {
+    const rel = path.relative(d, f);
+    return rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+  }));
 
 /** True when a working quietloop hook in the user's settings already handles this event. Settings inside the repo don't
  *  count, also when CLAUDE_CONFIG_DIR points there: an agent can edit those, and could silence the plugin that way.
@@ -35,7 +37,9 @@ export function stepsAside(sub: string, cwd?: string): boolean {
     if (root && isInside(defaultSettingsPath(), root)) return false;
     return (installedHookCommands()[EVENTS[sub]] ?? []).some((c) => {
       const h = parseHookCommand(c);
-      return h?.sub === sub && existsSync(h.bin) && packageOf(h.bin) !== null && (!/[\\/]/.test(h.node) || existsSync(h.node));
+      if (h?.sub !== sub) return false;
+      const files = /[\\/]/.test(h.node) ? [h.bin, h.node] : [h.bin];
+      return files.every((f) => existsSync(f) && !(root && isInside(f, root))) && packageOf(h.bin) !== null;
     });
   } catch { return false; } // unreadable settings: check rather than not
 }
