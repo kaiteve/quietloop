@@ -45,7 +45,7 @@ const findings = (root: string, start: string): ReturnType<typeof guard> => {
   try { return guard(root, guardSettings(root, start), start); } catch { return []; }
 };
 
-function rootFor(cwd?: string): string | null {
+export function rootFor(cwd?: string): string | null {
   try { return repoRoot(cwd || process.cwd()); } catch { return null; }
 }
 

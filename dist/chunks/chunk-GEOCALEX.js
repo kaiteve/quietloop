@@ -7,12 +7,12 @@ import {
 } from "./chunk-FIHYJUNN.js";
 import {
   hooksCheck
-} from "./chunk-NTYH2PBD.js";
+} from "./chunk-GCXUK2D7.js";
 import {
   defaultSettingsPath,
   installHooks,
   pluginEnabled
-} from "./chunk-HCL3LJIC.js";
+} from "./chunk-KUM3T64Y.js";
 import {
   withRules
 } from "./chunk-L22OLKFO.js";

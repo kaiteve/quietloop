@@ -257,6 +257,7 @@ function hooksInstalled(file = defaultSettingsPath()) {
 export {
   MAX_ROUNDS,
   readStdin,
+  rootFor,
   usesQuietloop,
   turnStart,
   stop,

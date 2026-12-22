@@ -2,7 +2,7 @@
 // plugin's hooks are the ones that step aside: a turn is checked once.
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { defaultSettingsPath, installedHookCommands, parseHookCommand, usesQuietloop } from "./hook.js";
+import { defaultSettingsPath, installedHookCommands, parseHookCommand, rootFor, usesQuietloop } from "./hook.js";
 import { packageRoot, VERSION } from "./meta.js";
 import { home } from "./stats.js";
 
@@ -12,14 +12,30 @@ const real = (p: string): string => { try { return realpathSync(p); } catch { re
 /** Did Claude Code start this process from the plugin (and not from a hook in a settings file)? */
 export const runsAsPlugin = (): boolean => !!process.env.CLAUDE_PLUGIN_ROOT && real(process.env.CLAUDE_PLUGIN_ROOT) === real(packageRoot());
 
-/** True when a working quietloop hook in the user's settings already handles this event. Project settings don't count:
- *  an agent can edit those, and could silence the plugin that way. */
-export function stepsAside(sub: string): boolean {
+/** The version of the quietloop package a bin/quietloop.mjs belongs to, or null when it is something else. */
+function packageOf(bin: string): string | null {
+  try {
+    const p = JSON.parse(readFileSync(path.join(path.dirname(real(bin)), "..", "package.json"), "utf8")) as { name?: string; version?: string };
+    return p.name === "quietloop" && p.version ? p.version : null;
+  } catch { return null; }
+}
+
+const isInside = (file: string, dir: string): boolean => {
+  const rel = path.relative(real(dir), real(file));
+  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+};
+
+/** True when a working quietloop hook in the user's settings already handles this event. Settings inside the repo don't
+ *  count, also when CLAUDE_CONFIG_DIR points there: an agent can edit those, and could silence the plugin that way.
+ *  (Someone who can edit the user's own settings can switch the plugin off, so nothing is gained there.) */
+export function stepsAside(sub: string, cwd?: string): boolean {
   if (!runsAsPlugin()) return false;
   try {
+    const root = rootFor(cwd);
+    if (root && isInside(defaultSettingsPath(), root)) return false;
     return (installedHookCommands()[EVENTS[sub]] ?? []).some((c) => {
       const h = parseHookCommand(c);
-      return h?.sub === sub && existsSync(h.bin) && (!/[\\/]/.test(h.node) || existsSync(h.node));
+      return h?.sub === sub && existsSync(h.bin) && packageOf(h.bin) !== null && (!/[\\/]/.test(h.node) || existsSync(h.node));
     });
   } catch { return false; } // unreadable settings: check rather than not
 }
@@ -37,13 +53,8 @@ export function olderGlobal(): string | null {
     const link = ["quietloop", "quietloop.cmd"].map((f) => path.join(dir, f)).find((f) => existsSync(f));
     if (!link) continue;
     // Windows: a script beside node_modules. Elsewhere: a link to <package>/bin/quietloop.mjs.
-    for (const pkg of [path.join(dir, "node_modules", "quietloop", "package.json"), path.join(path.dirname(real(link)), "..", "package.json")]) {
-      try {
-        const p = JSON.parse(readFileSync(pkg, "utf8")) as { name?: string; version?: string };
-        if (p.name === "quietloop" && p.version) return older(p.version, VERSION) ? p.version : null;
-      } catch { /* not there */ }
-    }
-    return null;
+    const version = packageOf(path.join(dir, "node_modules", "quietloop", "bin", "quietloop.mjs")) ?? packageOf(link);
+    return version && older(version, VERSION) ? version : null;
   }
   return null;
 }
@@ -53,7 +64,7 @@ export function olderGlobal(): string | null {
 export function pluginNotice(cwd: string | undefined, sessionId = "default"): string | null {
   if (!runsAsPlugin() || !usesQuietloop(cwd)) return null;
   const notes: string[] = [];
-  if (Object.keys(EVENTS).some(stepsAside)) notes.push(`older quietloop hooks in ${defaultSettingsPath()} are used instead of the plugin's. Run \`quietloop hooks uninstall\` to let the plugin take over.`);
+  if (Object.keys(EVENTS).some((sub) => stepsAside(sub, cwd))) notes.push(`older quietloop hooks in ${defaultSettingsPath()} are used instead of the plugin's. Run \`quietloop hooks uninstall\` to let the plugin take over.`);
   const old = olderGlobal();
   if (old) notes.push(`the \`quietloop\` command on your PATH is ${old}, older than the plugin (${VERSION}). Run \`npm install -g quietloop\` to update it, or \`npm uninstall -g quietloop\` to use the plugin's.`);
   if (!notes.length) return null;

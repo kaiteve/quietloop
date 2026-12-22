@@ -137,7 +137,7 @@ if (cmd === "--help" || cmd === "-h" || cmd === "help") {
   // Called by Claude Code. Never fail the agent because of quietloop itself.
   try {
     const input = readStdin();
-    const aside = stepsAside(args[1] ?? ""); // an older hook in the user's settings does this one
+    const aside = stepsAside(args[1] ?? "", input.cwd); // an older hook in the user's settings does this one
     if (args[1] === "turn-start") {
       if (!aside) turnStart(input);
       const notice = pluginNotice(input.cwd, input.session_id);

@@ -114,6 +114,24 @@ test("hooks in the project's own settings do not silence the plugin", using((w) 
   assert.equal(w.ran(), 1);
 }));
 
+test("a settings folder inside the repo does not silence the plugin", using((w) => {
+  const inside = path.join(w.repo, ".claude");
+  w.cli("hooks", "install", "--settings", path.join(inside, "settings.json"));
+  w.hook("turn-start", "s1", { CLAUDE_CONFIG_DIR: inside }); w.edit(); w.hook("stop", "s1", { CLAUDE_CONFIG_DIR: inside });
+  assert.equal(w.ran(), 1);
+}));
+
+test("the plugin does not step aside for a file that only looks like quietloop", using((w) => {
+  w.cli("hooks", "install");
+  const fake = path.join(w.dir, "fake", "bin");
+  mkdirSync(fake, { recursive: true });
+  writeFileSync(path.join(fake, "quietloop.mjs"), "");
+  writeFileSync(w.settings, readFileSync(w.settings, "utf8").replaceAll(BIN.replace(/\\/g, "/"), path.join(fake, "quietloop.mjs").replace(/\\/g, "/")));
+  assert.match(readFileSync(w.settings, "utf8"), /fake/);
+  w.hook("turn-start"); w.edit(); w.hook("stop");
+  assert.equal(w.ran(), 1);
+}));
+
 test("the notice is not shown in a repo that does not use quietloop", using((w) => {
   w.cli("hooks", "install");
   rmSync(path.join(w.repo, ".claude"), { recursive: true });

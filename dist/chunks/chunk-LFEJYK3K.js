@@ -5,8 +5,9 @@ import {
   defaultSettingsPath,
   installedHookCommands,
   parseHookCommand,
+  rootFor,
   usesQuietloop
-} from "./chunk-HCL3LJIC.js";
+} from "./chunk-KUM3T64Y.js";
 import {
   home
 } from "./chunk-FBEUBOOK.js";
@@ -27,12 +28,26 @@ var real = (p) => {
   }
 };
 var runsAsPlugin = () => !!process.env.CLAUDE_PLUGIN_ROOT && real(process.env.CLAUDE_PLUGIN_ROOT) === real(packageRoot());
-function stepsAside(sub) {
+function packageOf(bin) {
+  try {
+    const p = JSON.parse(readFileSync(path.join(path.dirname(real(bin)), "..", "package.json"), "utf8"));
+    return p.name === "quietloop" && p.version ? p.version : null;
+  } catch {
+    return null;
+  }
+}
+var isInside = (file, dir) => {
+  const rel = path.relative(real(dir), real(file));
+  return rel === "" || !rel.startsWith("..") && !path.isAbsolute(rel);
+};
+function stepsAside(sub, cwd) {
   if (!runsAsPlugin()) return false;
   try {
+    const root = rootFor(cwd);
+    if (root && isInside(defaultSettingsPath(), root)) return false;
     return (installedHookCommands()[EVENTS[sub]] ?? []).some((c) => {
       const h = parseHookCommand(c);
-      return h?.sub === sub && existsSync(h.bin) && (!/[\\/]/.test(h.node) || existsSync(h.node));
+      return h?.sub === sub && existsSync(h.bin) && packageOf(h.bin) !== null && (!/[\\/]/.test(h.node) || existsSync(h.node));
     });
   } catch {
     return false;
@@ -47,21 +62,15 @@ function olderGlobal() {
   for (const dir of (process.env.PATH ?? "").split(path.delimiter).filter(Boolean)) {
     const link = ["quietloop", "quietloop.cmd"].map((f) => path.join(dir, f)).find((f) => existsSync(f));
     if (!link) continue;
-    for (const pkg of [path.join(dir, "node_modules", "quietloop", "package.json"), path.join(path.dirname(real(link)), "..", "package.json")]) {
-      try {
-        const p = JSON.parse(readFileSync(pkg, "utf8"));
-        if (p.name === "quietloop" && p.version) return older(p.version, VERSION) ? p.version : null;
-      } catch {
-      }
-    }
-    return null;
+    const version = packageOf(path.join(dir, "node_modules", "quietloop", "bin", "quietloop.mjs")) ?? packageOf(link);
+    return version && older(version, VERSION) ? version : null;
   }
   return null;
 }
 function pluginNotice(cwd, sessionId = "default") {
   if (!runsAsPlugin() || !usesQuietloop(cwd)) return null;
   const notes = [];
-  if (Object.keys(EVENTS).some(stepsAside)) notes.push(`older quietloop hooks in ${defaultSettingsPath()} are used instead of the plugin's. Run \`quietloop hooks uninstall\` to let the plugin take over.`);
+  if (Object.keys(EVENTS).some((sub) => stepsAside(sub, cwd))) notes.push(`older quietloop hooks in ${defaultSettingsPath()} are used instead of the plugin's. Run \`quietloop hooks uninstall\` to let the plugin take over.`);
   const old = olderGlobal();
   if (old) notes.push(`the \`quietloop\` command on your PATH is ${old}, older than the plugin (${VERSION}). Run \`npm install -g quietloop\` to update it, or \`npm uninstall -g quietloop\` to use the plugin's.`);
   if (!notes.length) return null;

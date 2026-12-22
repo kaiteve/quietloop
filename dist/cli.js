@@ -8,7 +8,7 @@ import {
 } from "./chunks/chunk-LSUCZEXF.js";
 import {
   setupCommand
-} from "./chunks/chunk-XLNEN3BL.js";
+} from "./chunks/chunk-GEOCALEX.js";
 import {
   serve
 } from "./chunks/chunk-R6ZM6PR3.js";
@@ -25,11 +25,11 @@ import {
 import "./chunks/chunk-43AC7OA2.js";
 import {
   doctorCommand
-} from "./chunks/chunk-NTYH2PBD.js";
+} from "./chunks/chunk-GCXUK2D7.js";
 import {
   pluginNotice,
   stepsAside
-} from "./chunks/chunk-7MM3TSRH.js";
+} from "./chunks/chunk-LFEJYK3K.js";
 import {
   claudeDir,
   defaultSettingsPath,
@@ -41,7 +41,7 @@ import {
   stop,
   turnStart,
   uninstallHooks
-} from "./chunks/chunk-HCL3LJIC.js";
+} from "./chunks/chunk-KUM3T64Y.js";
 import "./chunks/chunk-GE32TSFX.js";
 import "./chunks/chunk-L22OLKFO.js";
 import {
@@ -234,7 +234,7 @@ if (cmd === "--help" || cmd === "-h" || cmd === "help") {
 } else if (cmd === "hook") {
   try {
     const input = readStdin();
-    const aside = stepsAside(args[1] ?? "");
+    const aside = stepsAside(args[1] ?? "", input.cwd);
     if (args[1] === "turn-start") {
       if (!aside) turnStart(input);
       const notice = pluginNotice(input.cwd, input.session_id);

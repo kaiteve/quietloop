@@ -12,11 +12,12 @@ import {
   pluginEnabled,
   preCommand,
   readStdin,
+  rootFor,
   stop,
   turnStart,
   uninstallHooks,
   usesQuietloop
-} from "./chunks/chunk-HCL3LJIC.js";
+} from "./chunks/chunk-KUM3T64Y.js";
 import "./chunks/chunk-GE32TSFX.js";
 import "./chunks/chunk-55CW74MD.js";
 import "./chunks/chunk-PX63UOLH.js";
@@ -49,6 +50,7 @@ export {
   pluginEnabled,
   preCommand,
   readStdin,
+  rootFor,
   stop,
   turnStart,
   uninstallHooks,
