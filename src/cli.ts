@@ -1,5 +1,4 @@
 import { writeFileSync, mkdirSync, copyFileSync } from "node:fs";
-import { homedir } from "node:os";
 import path from "node:path";
 import { repoRoot, runGates, reviewScope, reviewDone, why } from "./gate.js";
 import { init } from "./init.js";
@@ -15,7 +14,8 @@ import { logCommand } from "./log.js";
 import { buildReport, buildEfficiencyReport, efficiencyReport } from "./stats.js";
 import { savings, savingsText, savingsHtml } from "./savings.js";
 import { telemetryStatus, setTelemetry, flush } from "./telemetry.js";
-import { turnStart, stop, preCommand, installHooks, uninstallHooks, hooksInstalled, defaultSettingsPath } from "./hook.js";
+import { turnStart, stop, preCommand, installHooks, uninstallHooks, hooksInstalled, defaultSettingsPath, claudeDir, pluginEnabled, readStdin } from "./hook.js";
+import { pluginNotice, stepsAside } from "./plugin.js";
 import { detectCommand, policyCommand, runsCommand, statusCommand, validateCommand, workflowsCommand } from "./commands.js";
 import { packageRoot, VERSION } from "./meta.js";
 
@@ -136,13 +136,20 @@ if (cmd === "--help" || cmd === "-h" || cmd === "help") {
 } else if (cmd === "hook") {
   // Called by Claude Code. Never fail the agent because of quietloop itself.
   try {
-    if (args[1] === "turn-start") turnStart();
+    const input = readStdin();
+    const aside = stepsAside(args[1] ?? "", input.cwd); // an older hook in the user's settings does this one
+    if (args[1] === "turn-start") {
+      if (!aside) turnStart(input);
+      const notice = pluginNotice(input.cwd, input.session_id);
+      if (notice) process.stdout.write(JSON.stringify({ systemMessage: notice }));
+    }
+    else if (aside) { /* nothing to do */ }
     else if (args[1] === "pre-command") {
-      const res = preCommand();
+      const res = preCommand(input);
       if (res) process.stdout.write(JSON.stringify(res));
     }
     else if (args[1] === "stop") {
-      const res = await stop();
+      const res = await stop(input);
       if (res) process.stdout.write(JSON.stringify(res));
     }
   } catch (e) {
@@ -153,8 +160,10 @@ if (cmd === "--help" || cmd === "-h" || cmd === "help") {
   const sub = args[1] ?? "status";
   const file = opt("--settings") ?? defaultSettingsPath();
   try {
-    if (sub === "install") console.log(`Auto-check installed in ${installHooks(file)}. Claude Code runs quietloop when it finishes a turn that changed code, and is pointed to quietloop when it runs a covered check directly.`);
+    if (sub === "install" && pluginEnabled(file)) console.log(`Nothing was changed: the quietloop plugin is enabled in ${file} and already runs these hooks.`);
+    else if (sub === "install") console.log(`Auto-check installed in ${installHooks(file)}. Claude Code runs quietloop when it finishes a turn that changed code, and is pointed to quietloop when it runs a covered check directly.`);
     else if (sub === "uninstall") console.log(`Auto-check removed from ${uninstallHooks(file)}.`);
+    else if (sub === "status" && pluginEnabled(file) && !hooksInstalled(file)) console.log(`Auto-check is provided by the quietloop plugin (${file}).`);
     else if (sub === "status") console.log(`Auto-check is ${hooksInstalled(file) ? "installed" : "not installed"} (${file}).`);
     else { console.error("Use: quietloop hooks install | uninstall | status"); process.exit(2); }
   } catch (e) {
@@ -164,7 +173,7 @@ if (cmd === "--help" || cmd === "-h" || cmd === "help") {
 } else if (cmd === "mcp") {
   serve(); // stdio MCP server for any agent; runs until stdin closes
 } else if (cmd === "install-skill") {
-  const dest = path.join(homedir(), ".claude", "skills", "quietloop");
+  const dest = path.join(claudeDir(), "skills", "quietloop");
   mkdirSync(dest, { recursive: true });
   copyFileSync(path.join(packageRoot(), "skill", "SKILL.md"), path.join(dest, "SKILL.md"));
   console.log(`Installed skill to ${dest}`);

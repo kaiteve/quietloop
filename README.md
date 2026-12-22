@@ -66,14 +66,24 @@ quietloop full                 # run everything before you commit
 quietloop receipt              # print the evidence for your pull request
 ```
 
+**Using Claude Code?** Install the plugin instead. It brings the hooks, the skill, the MCP server and the `quietloop` command, all from the same npm package:
+
+```bash
+claude plugin marketplace add litsense-labs/quietloop
+claude plugin install quietloop@quietloop
+claude plugin update quietloop@quietloop     # later, to get a new version
+```
+
+Inside a session, `/plugin install quietloop --marketplace litsense-labs/quietloop` does the first two. Then ask Claude to set up quietloop in your repo, or run `quietloop init --yaml` there. See [Claude Code plugin](#claude-code-plugin) for moving over from the npm setup.
+
 Or do all of it in one step: `quietloop setup` shows what it will change (the config, the agent rules in `AGENTS.md`, the Claude Code hooks), asks, applies it, and runs the checks twice so you see the first pass and what the cache skips the second time. `--yes` skips the question, `--dry-run` only shows, `--no-run` skips the check runs.
 
 Or step by step, to connect your agent:
 
 ```bash
 quietloop init --agents        # any agent: adds a short rules block to AGENTS.md
-quietloop install-skill        # Claude Code: teaches it how to use quietloop
-quietloop hooks install        # Claude Code: checks when a turn finishes, and points raw test commands here
+quietloop install-skill        # Claude Code without the plugin: teaches it how to use quietloop
+quietloop hooks install        # Claude Code without the plugin: checks when a turn finishes, and points raw test commands here
 ```
 
 `init` also adds `.claude/state/` (cache, logs and run journal) to `.gitignore`. Review the generated `inputs` and `reviewTriggers` so they fit your repository.
@@ -453,7 +463,14 @@ CI log text is untrusted input (it can contain anything a job printed), so treat
 |---|---|
 | Any agent | `quietloop init --agents` adds a short, marked rules block to `AGENTS.md` (and to `CLAUDE.md` when it does not import `AGENTS.md`). Re-running updates only that block. |
 | MCP clients | Register `quietloop mcp` as a stdio server, for example in `.mcp.json`: `{ "mcpServers": { "quietloop": { "command": "quietloop", "args": ["mcp"] } } }` |
-| Claude Code | `quietloop install-skill`, and optionally `quietloop hooks install`, which runs the checks when Claude finishes a turn that changed code and sends failures back to it (at most three rounds), and stops a raw command such as `npm test` that a job already covers, naming the `quietloop run` command instead (`QUIETLOOP_RAW=1` in front lets it through). |
+| Claude Code | The [plugin](#claude-code-plugin). Or without it: `quietloop install-skill`, and optionally `quietloop hooks install`, which runs the checks when Claude finishes a turn that changed code and sends failures back to it (at most three rounds), and stops a raw command such as `npm test` that a job already covers, naming the `quietloop run` command instead (`QUIETLOOP_RAW=1` in front lets it through). |
+
+### Claude Code plugin
+
+- **Node.js 22 or later must be on your PATH.** The plugin's hooks and MCP server start with `node`.
+- **Updates are manual by default.** Claude Code does not update plugins from other marketplaces by itself; turn it on for the `quietloop` marketplace under `/plugin` → Marketplaces, or run the update command above.
+- **Moving over from the npm setup:** run `quietloop hooks uninstall`, delete `~/.claude/skills/quietloop`, and update or remove the global command (`npm install -g quietloop` or `npm uninstall -g quietloop`). Until you do, a turn is still checked only once: the plugin steps aside for the older hooks in your user settings and says so once per session. `quietloop doctor` lists what is left over.
+- **Claude Code only.** claude.ai and Cowork don't install plugins that bring a command (a `bin/` folder).
 
 **MCP tools:** `ci_digest`, `run_checks`, `run_workflow` (both take `detail`: `compact`, `standard`, `detailed`, `full`), `get_job_log`, `detect_project`, `list_workflows`, `validate_workflow`, `get_execution_status`, `get_execution_report`, `guard`, `receipt`, `verify_receipt` and `review_scope`. Each call runs the quietloop CLI with a fixed argument list and no shell, and every argument is validated. By design, no tool can pin the policy, import a claimed result, edit the configuration, skip a mandatory job or deploy.
 

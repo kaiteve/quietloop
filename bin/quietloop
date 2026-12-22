@@ -1,0 +1,4 @@
+#!/bin/sh
+# Lets Claude Code call `quietloop` when it is installed as a plugin (bin/ is put on the PATH there).
+# npm installs do not use this file: they link bin/quietloop.mjs.
+exec node "$(dirname -- "$0")/quietloop.mjs" "$@"

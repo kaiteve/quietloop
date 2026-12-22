@@ -1,0 +1,14 @@
+{
+  "description": "quietloop: checks the code when Claude finishes a turn, and points raw check commands to quietloop.",
+  "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/quietloop.mjs\" hook turn-start", "timeout": 30 }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/quietloop.mjs\" hook stop", "timeout": 900 }] }
+    ],
+    "PreToolUse": [
+      { "matcher": "Bash|PowerShell", "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/quietloop.mjs\" hook pre-command", "timeout": 30 }] }
+    ]
+  }
+}

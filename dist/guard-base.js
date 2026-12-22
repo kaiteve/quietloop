@@ -1,4 +1,4 @@
-// quietloop 0.23.0: built from src/ by scripts/build.mjs. Do not edit; edit src/ and run npm run build.
+// quietloop 0.24.0: built from src/ by scripts/build.mjs. Do not edit; edit src/ and run npm run build.
 import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
@@ -6,16 +6,16 @@ import {
   findBase,
   guardSettings,
   namedBase
-} from "./chunks/chunk-BFKYKPQV.js";
-import "./chunks/chunk-CBIP7TJV.js";
-import "./chunks/chunk-YQ4CD5XF.js";
-import "./chunks/chunk-ROO2LVEK.js";
-import "./chunks/chunk-UX6C5DMZ.js";
-import "./chunks/chunk-YC3ZRBIT.js";
-import "./chunks/chunk-QAZYTNJK.js";
-import "./chunks/chunk-GXUZCY5F.js";
-import "./chunks/chunk-MIQBMQT6.js";
-import "./chunks/chunk-OIHWJXCD.js";
+} from "./chunks/chunk-3TZDCF3L.js";
+import "./chunks/chunk-J5YB7Q3S.js";
+import "./chunks/chunk-Y5HVQYGA.js";
+import "./chunks/chunk-FBEUBOOK.js";
+import "./chunks/chunk-UWR2MYCX.js";
+import "./chunks/chunk-RHXU3MRD.js";
+import "./chunks/chunk-6TMKYSPT.js";
+import "./chunks/chunk-TXCGJIJR.js";
+import "./chunks/chunk-OAWGDWU3.js";
+import "./chunks/chunk-3JE7TMUH.js";
 export {
   blocks,
   findBase,

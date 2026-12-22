@@ -19,17 +19,17 @@ import { coveringJobs } from "./redirect.js";
 import { binPath as packageBin } from "./meta.js";
 import type { HookConfig, SessionState, State } from "./types.js";
 
-interface HookInput { cwd?: string; session_id?: string; tool_name?: string; tool_input?: { command?: unknown } }
+export interface HookInput { cwd?: string; session_id?: string; tool_name?: string; tool_input?: { command?: unknown } }
 export type DenyOutput = { hookSpecificOutput: { hookEventName: "PreToolUse"; permissionDecision: "deny"; permissionDecisionReason: string } } | null;
 export type HookOutput = { decision: "block"; reason: string } | { systemMessage: string } | null;
 interface HookEntry { type?: string; command?: string; timeout?: number }
 interface HookGroup { matcher?: string; hooks?: HookEntry[] }
-type Settings = { hooks?: Record<string, HookGroup[]> } & Record<string, unknown>;
+type Settings = { hooks?: Record<string, HookGroup[]>; enabledPlugins?: Record<string, unknown> } & Record<string, unknown>;
 
 export const MAX_ROUNDS = 3;
 const MARK = "quietloop.mjs\" hook";
 
-function readStdin(): HookInput {
+export function readStdin(): HookInput {
   try { return JSON.parse(readFileSync(0, "utf8") || "{}"); } catch { return {}; }
 }
 
@@ -45,7 +45,7 @@ const findings = (root: string, start: string): ReturnType<typeof guard> => {
   try { return guard(root, guardSettings(root, start), start); } catch { return []; }
 };
 
-function rootFor(cwd?: string): string | null {
+export function rootFor(cwd?: string): string | null {
   try { return repoRoot(cwd || process.cwd()); } catch { return null; }
 }
 
@@ -55,6 +55,12 @@ function session(state: State, id?: string): SessionState {
   const cutoff = Date.now() - 7 * 864e5;
   for (const [k, v] of Object.entries(state.sessions)) if (Date.parse(v.at ?? "") < cutoff) delete state.sessions[k];
   return (state.sessions[id || "default"] ??= {});
+}
+
+/** Is this folder in a repo that has a quietloop config? */
+export function usesQuietloop(cwd?: string): boolean {
+  const root = rootFor(cwd);
+  return !!root && configExists(root);
 }
 
 export function turnStart(input: HookInput = readStdin()): void {
@@ -184,7 +190,21 @@ export function preCommand(input: HookInput = readStdin()): DenyOutput {
 const binPath = (): string => packageBin().replace(/\\/g, "/");
 /** The node that is installing the hooks, by absolute path: a hook must not depend on `node` being on the PATH of the shell that runs it. */
 const nodePath = (): string => process.execPath.replace(/\\/g, "/");
-export const defaultSettingsPath = (): string => path.join(homedir(), ".claude", "settings.json");
+/** Claude Code's own folder; it reads CLAUDE_CONFIG_DIR too. */
+export const claudeDir = (): string => process.env.CLAUDE_CONFIG_DIR || path.join(homedir(), ".claude");
+export const defaultSettingsPath = (): string => path.join(claudeDir(), "settings.json");
+
+// `"<node>" "<quietloop.mjs>" hook <sub>`, or the older `node "<quietloop.mjs>" hook <sub>`.
+const HOOK_RE = /^(?:"([^"]+)"|(\S+)) "([^"]+)" hook (\S+)$/;
+export function parseHookCommand(command: string): { node: string; bin: string; sub: string } | null {
+  const m = HOOK_RE.exec(command);
+  return m ? { node: m[1] ?? m[2], bin: m[3], sub: m[4] } : null;
+}
+
+/** Is the quietloop plugin switched on in this settings file? */
+export function pluginEnabled(file: string = defaultSettingsPath()): boolean {
+  try { return Object.entries(readSettings(file).enabledPlugins ?? {}).some(([id, on]) => id.startsWith("quietloop@") && on === true); } catch { return false; }
+}
 
 function readSettings(file: string): Settings {
   if (!existsSync(file)) return {};

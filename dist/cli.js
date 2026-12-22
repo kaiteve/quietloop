@@ -1,53 +1,60 @@
-// quietloop 0.23.0: built from src/ by scripts/build.mjs. Do not edit; edit src/ and run npm run build.
+// quietloop 0.24.0: built from src/ by scripts/build.mjs. Do not edit; edit src/ and run npm run build.
 import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
   savings,
   savingsHtml,
   savingsText
-} from "./chunks/chunk-WXENQM5V.js";
+} from "./chunks/chunk-LSUCZEXF.js";
 import {
   setupCommand
-} from "./chunks/chunk-FDRUY5Y6.js";
+} from "./chunks/chunk-774CVVUR.js";
 import {
   serve
-} from "./chunks/chunk-E433CUT3.js";
-import "./chunks/chunk-3C5OFAEU.js";
+} from "./chunks/chunk-R6ZM6PR3.js";
+import "./chunks/chunk-ZNSBJBMG.js";
 import {
   init
-} from "./chunks/chunk-2BISTFZX.js";
+} from "./chunks/chunk-FIHYJUNN.js";
 import {
   logCommand
-} from "./chunks/chunk-SUEHR65W.js";
+} from "./chunks/chunk-K3GLWZ4V.js";
 import {
   digestCommand
-} from "./chunks/chunk-4UE22B3R.js";
-import "./chunks/chunk-73IA7VG6.js";
+} from "./chunks/chunk-S3ZAIO4Q.js";
+import "./chunks/chunk-43AC7OA2.js";
 import {
   doctorCommand
-} from "./chunks/chunk-NNSDOZRB.js";
+} from "./chunks/chunk-CVXZBXQK.js";
 import {
+  pluginNotice,
+  stepsAside
+} from "./chunks/chunk-ZQZBX5MP.js";
+import {
+  claudeDir,
   defaultSettingsPath,
   hooksInstalled,
   installHooks,
+  pluginEnabled,
   preCommand,
+  readStdin,
   stop,
   turnStart,
   uninstallHooks
-} from "./chunks/chunk-VFAUCK2M.js";
-import "./chunks/chunk-7VUILXRT.js";
-import "./chunks/chunk-JNDLFBWR.js";
+} from "./chunks/chunk-KUM3T64Y.js";
+import "./chunks/chunk-GE32TSFX.js";
+import "./chunks/chunk-L22OLKFO.js";
 import {
   blockedCommand
-} from "./chunks/chunk-E5NHHU5X.js";
+} from "./chunks/chunk-H65CTF2J.js";
 import {
   ciCommand
-} from "./chunks/chunk-RPN2C72D.js";
+} from "./chunks/chunk-IMUAIA2Y.js";
 import {
   importCommand,
   receiptCommand,
   verifyReceiptCommand
-} from "./chunks/chunk-LHJ4N2DP.js";
+} from "./chunks/chunk-IDCNKG5L.js";
 import {
   detectCommand,
   policyCommand,
@@ -55,8 +62,8 @@ import {
   statusCommand,
   validateCommand,
   workflowsCommand
-} from "./chunks/chunk-WD7WCL65.js";
-import "./chunks/chunk-JVNXB2XB.js";
+} from "./chunks/chunk-XLFFXPQR.js";
+import "./chunks/chunk-LFROZSSF.js";
 import {
   guardCommand,
   repoRoot,
@@ -64,41 +71,40 @@ import {
   reviewScope,
   runGates,
   why
-} from "./chunks/chunk-H4MDXLC2.js";
-import "./chunks/chunk-MQXWDRV2.js";
-import "./chunks/chunk-EJIHLYZC.js";
-import "./chunks/chunk-RRZVXTQ4.js";
-import "./chunks/chunk-BFKYKPQV.js";
-import "./chunks/chunk-CBIP7TJV.js";
+} from "./chunks/chunk-55CW74MD.js";
+import "./chunks/chunk-PX63UOLH.js";
+import "./chunks/chunk-FGELQRV4.js";
+import "./chunks/chunk-JDEINALN.js";
+import "./chunks/chunk-3TZDCF3L.js";
+import "./chunks/chunk-J5YB7Q3S.js";
 import {
   flush,
   setTelemetry,
   telemetryStatus
-} from "./chunks/chunk-YQ4CD5XF.js";
-import {
-  VERSION,
-  packageRoot
-} from "./chunks/chunk-ROO2LVEK.js";
+} from "./chunks/chunk-Y5HVQYGA.js";
 import {
   buildEfficiencyReport,
   buildReport,
   efficiencyReport
-} from "./chunks/chunk-UX6C5DMZ.js";
-import "./chunks/chunk-EKDOV7CB.js";
-import "./chunks/chunk-NUUAZPNU.js";
-import "./chunks/chunk-DDPU63JS.js";
-import "./chunks/chunk-YC3ZRBIT.js";
-import "./chunks/chunk-QAZYTNJK.js";
-import "./chunks/chunk-GXUZCY5F.js";
-import "./chunks/chunk-W5E6UMOJ.js";
-import "./chunks/chunk-WARP6F5H.js";
-import "./chunks/chunk-J55QGNQU.js";
-import "./chunks/chunk-MIQBMQT6.js";
-import "./chunks/chunk-OIHWJXCD.js";
+} from "./chunks/chunk-FBEUBOOK.js";
+import {
+  VERSION,
+  packageRoot
+} from "./chunks/chunk-UWR2MYCX.js";
+import "./chunks/chunk-LBZMZIKI.js";
+import "./chunks/chunk-LECBQA6E.js";
+import "./chunks/chunk-GILCV23U.js";
+import "./chunks/chunk-RHXU3MRD.js";
+import "./chunks/chunk-6TMKYSPT.js";
+import "./chunks/chunk-TXCGJIJR.js";
+import "./chunks/chunk-OK2GIF3Z.js";
+import "./chunks/chunk-LD4UUQ2I.js";
+import "./chunks/chunk-HZX7HK4J.js";
+import "./chunks/chunk-OAWGDWU3.js";
+import "./chunks/chunk-3JE7TMUH.js";
 
 // src/cli.ts
 import { writeFileSync, mkdirSync, copyFileSync } from "node:fs";
-import { homedir } from "node:os";
 import path from "node:path";
 var HELP = `quietloop: keep the AI agent loop quiet. Cached, failures-only checks for AI coding agents
 
@@ -227,12 +233,18 @@ if (cmd === "--help" || cmd === "-h" || cmd === "help") {
   }
 } else if (cmd === "hook") {
   try {
-    if (args[1] === "turn-start") turnStart();
-    else if (args[1] === "pre-command") {
-      const res = preCommand();
+    const input = readStdin();
+    const aside = stepsAside(args[1] ?? "", input.cwd);
+    if (args[1] === "turn-start") {
+      if (!aside) turnStart(input);
+      const notice = pluginNotice(input.cwd, input.session_id);
+      if (notice) process.stdout.write(JSON.stringify({ systemMessage: notice }));
+    } else if (aside) {
+    } else if (args[1] === "pre-command") {
+      const res = preCommand(input);
       if (res) process.stdout.write(JSON.stringify(res));
     } else if (args[1] === "stop") {
-      const res = await stop();
+      const res = await stop(input);
       if (res) process.stdout.write(JSON.stringify(res));
     }
   } catch (e) {
@@ -243,8 +255,10 @@ if (cmd === "--help" || cmd === "-h" || cmd === "help") {
   const sub = args[1] ?? "status";
   const file = opt("--settings") ?? defaultSettingsPath();
   try {
-    if (sub === "install") console.log(`Auto-check installed in ${installHooks(file)}. Claude Code runs quietloop when it finishes a turn that changed code, and is pointed to quietloop when it runs a covered check directly.`);
+    if (sub === "install" && pluginEnabled(file)) console.log(`Nothing was changed: the quietloop plugin is enabled in ${file} and already runs these hooks.`);
+    else if (sub === "install") console.log(`Auto-check installed in ${installHooks(file)}. Claude Code runs quietloop when it finishes a turn that changed code, and is pointed to quietloop when it runs a covered check directly.`);
     else if (sub === "uninstall") console.log(`Auto-check removed from ${uninstallHooks(file)}.`);
+    else if (sub === "status" && pluginEnabled(file) && !hooksInstalled(file)) console.log(`Auto-check is provided by the quietloop plugin (${file}).`);
     else if (sub === "status") console.log(`Auto-check is ${hooksInstalled(file) ? "installed" : "not installed"} (${file}).`);
     else {
       console.error("Use: quietloop hooks install | uninstall | status");
@@ -257,7 +271,7 @@ if (cmd === "--help" || cmd === "-h" || cmd === "help") {
 } else if (cmd === "mcp") {
   serve();
 } else if (cmd === "install-skill") {
-  const dest = path.join(homedir(), ".claude", "skills", "quietloop");
+  const dest = path.join(claudeDir(), "skills", "quietloop");
   mkdirSync(dest, { recursive: true });
   copyFileSync(path.join(packageRoot(), "skill", "SKILL.md"), path.join(dest, "SKILL.md"));
   console.log(`Installed skill to ${dest}`);

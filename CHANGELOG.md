@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.24.0
+
+- **quietloop is a Claude Code plugin.** `claude plugin marketplace add litsense-labs/quietloop`, then `claude plugin install quietloop@quietloop`, brings the hooks, the skill, the MCP server and the `quietloop` command, and `claude plugin update` updates them together. The plugin's files come from this npm package.
+- **A turn is checked once.** When quietloop hooks from `quietloop hooks install` are still in your user settings, the plugin's hooks step aside and say so once per session. It also tells you when the `quietloop` on your PATH is older than the plugin.
+- `quietloop doctor`, `setup` and `hooks` know about the plugin: no second set of hooks is installed, and `doctor` lists what is left over from the npm setup.
+- The hooks and the skill now follow `CLAUDE_CONFIG_DIR` when it is set.
+
 ## 0.23.0
 
 The first release on npm since 0.13.3. It includes everything listed under 0.14.0 to 0.22.0 below, which were not published to npm: `quietloop setup`, `doctor`, `blocked` and `digest`, strict CI, and time-first savings.
