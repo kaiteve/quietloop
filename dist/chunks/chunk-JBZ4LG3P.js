@@ -8,12 +8,12 @@ import {
   structured
 } from "./chunk-UXLUSMDI.js";
 import {
-  record
-} from "./chunk-4GY2OQT6.js";
-import {
   VERSION,
   binPath
 } from "./chunk-6ARUXAWQ.js";
+import {
+  record
+} from "./chunk-4GY2OQT6.js";
 
 // src/mcp.ts
 import { spawn } from "node:child_process";

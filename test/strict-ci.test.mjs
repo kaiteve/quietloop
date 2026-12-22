@@ -1,0 +1,31 @@
+// `quietloop ci --strict`: a pull request that deletes a test cannot pass.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { rmSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { using, git, ql, write } from "./helpers/repo.mjs";
+
+const FILES = { "quietloop.yml": "version: 1\njobs:\n  test:\n    shell: node -e 0\n", "test/a.test.js": "test('a', () => {});\n" };
+
+test("deleting a test passes plain ci with a warning and fails strict ci", using(FILES, (dir) => {
+  git(dir, "switch", "-qc", "work");
+  rmSync(path.join(dir, "test", "a.test.js"));
+  git(dir, "commit", "-qam", "drop test");
+  assert.equal(ql(dir, "ci", "--base", "main").status, 0);
+  const r = ql(dir, "ci", "--base", "main", "--strict");
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /STRICT: .*tamper/);
+}));
+
+test("strict ci passes an ordinary change", using(FILES, (dir) => {
+  git(dir, "switch", "-qc", "work");
+  write(dir, "src.js", "1\n");
+  git(dir, "add", "-A"); git(dir, "commit", "-qm", "work");
+  assert.equal(ql(dir, "ci", "--base", "main", "--strict").status, 0);
+}));
+
+test("the action and the example workflow use it", () => {
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+  assert.match(read("action.yml"), /strict:[\s\S]*--strict/);
+  assert.match(read("examples/quietloop-strict.yml"), /strict: "true"/);
+});

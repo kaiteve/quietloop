@@ -1,5 +1,6 @@
 // `quietloop ci`: run the checks in CI, then write a receipt for exactly this code.
-//   quietloop ci [profile=full] [--base <ref>] [--out <dir>] [--force]
+//   quietloop ci [profile=full] [--base <ref>] [--out <dir>] [--force] [--strict]
+// --strict also fails on any tamper finding, whatever the config says, and on a receipt that is not verified.
 // Writes quietloop-receipt.json, quietloop-receipt.intoto.json and quietloop-receipt.md to --out
 // (default: $RUNNER_TEMP/quietloop on GitHub Actions, else .claude/state). On GitHub Actions it also writes
 // the job summary, an annotation per failed check or tamper finding, and the step outputs verdict / receipt.
@@ -47,11 +48,13 @@ export async function ciCommand(root: string, args: string[], env: NodeJS.Proces
   let base: string | null | undefined;
   let out: string | undefined;
   let workflow: string | undefined;
+  let strict = false;
   const rest: string[] = [];
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--base") base = args[++i];
     else if (args[i] === "--out") out = args[++i];
     else if (args[i] === "--workflow") workflow = args[++i];
+    else if (args[i] === "--strict") strict = true;
     else rest.push(args[i]);
   }
   if (!base) base = defaultBase(env);
@@ -89,10 +92,12 @@ export async function ciCommand(root: string, args: string[], env: NodeJS.Proces
   writeFileSync(file("intoto.json"), JSON.stringify(inToto(r), null, 2) + "\n");
   writeFileSync(file("md"), md);
 
-  const block = blocks(guardSettings(root, (base && mergeBase(root, base)) || "HEAD"));
+  const block = strict || blocks(guardSettings(root, (base && mergeBase(root, base)) || "HEAD"));
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, md + "\n");
   if (env.GITHUB_ACTIONS === "true") for (const line of annotations(r, failedChecks, block)) console.log(line);
   if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `verdict=${r.verdict}\nreceipt=${file("json")}\nreceipt-dir=${dir}\n`);
   console.log(`RECEIPT: ${VERDICT[r.verdict]} (tree ${r.code.tree.slice(0, 12)}), written to ${dir}`);
-  return !checksOk || (block && r.tamper.length > 0) ? 1 : 0;
+  const refused = strict ? [...(r.tamper.length ? [`${r.tamper.length} tamper finding(s)`] : []), ...(r.verdict === "not-verified" ? r.reasons : [])] : [];
+  if (refused.length) console.log(`STRICT: failed on ${refused.join("; ")}`);
+  return !checksOk || (block && r.tamper.length > 0) || refused.length ? 1 : 0;
 }

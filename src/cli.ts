@@ -30,6 +30,8 @@ Running checks
       --max-lines N    error lines to show (default 40)
       --force          ignore the cache
       --fail-on-flaky  fail the run when a job only passed flakily
+      --baseline       run a failed job on the code from before the change too, however long it takes
+                       (jobs under 60s always are)
   quietloop why <job>                          what the cache key is made of, and whether it will skip
   quietloop status [<run-id>|last] [--brief] [--json]
                                                one run: state, jobs, attempts, failure lines
@@ -71,9 +73,10 @@ Evidence and review
                                                the person, never exits 0 (needs a failing run on this exact code)
   quietloop review-scope [--base <ref>]      write .claude/state/review.diff, say if review is needed
   quietloop review-done                        mark the current code as reviewed
-  quietloop ci [workflow] [--base <ref>] [--out <dir>]
+  quietloop ci [workflow] [--base <ref>] [--out <dir>] [--strict]
                                                in CI: run the checks (default: full), write the receipt files;
-                                               on GitHub Actions also the job summary and annotations
+                                               on GitHub Actions also the job summary and annotations;
+                                               --strict fails on any tamper finding
 
 Agents and local stats
   quietloop hooks [install|uninstall|status] [--settings <file>]

@@ -2,37 +2,46 @@
 import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
-  Journal,
-  acquireLock,
-  markInterrupted
-} from "./chunk-KWQHRSNB.js";
-import {
   advance,
   failureIds,
   stuckIn,
   stuckLines
 } from "./chunk-Z7E7TLLQ.js";
 import {
-  runGraph
-} from "./chunk-4BUT6ENT.js";
+  compareCounts
+} from "./chunk-CCBYSUWP.js";
+import {
+  matcher
+} from "./chunk-2SV4D4QF.js";
 import {
   blocks,
   findBase,
   guardSettings,
   namedBase
-} from "./chunk-PDKKUFM6.js";
+} from "./chunk-Q5SN6WXK.js";
 import {
   pinStatus,
   workflowFingerprint
-} from "./chunk-74YDE6IF.js";
+} from "./chunk-AAXMJUGF.js";
 import {
   flushInBackground,
   track
-} from "./chunk-ACSGEYF7.js";
+} from "./chunk-NY46DZRI.js";
 import {
   maybeWeeklyReport,
   record
 } from "./chunk-4GY2OQT6.js";
+import {
+  Journal,
+  acquireLock,
+  markInterrupted
+} from "./chunk-KWQHRSNB.js";
+import {
+  runGraph
+} from "./chunk-4BUT6ENT.js";
+import {
+  atCommit
+} from "./chunk-3GYVVH4W.js";
 import {
   loadProject
 } from "./chunk-E5GJQ6YA.js";
@@ -62,16 +71,35 @@ import { readFileSync as readFileSync2 } from "node:fs";
 import path2 from "node:path";
 
 // src/gate.ts
-import { spawnSync } from "node:child_process";
+import { spawnSync as spawnSync2 } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import path from "node:path";
+
+// src/flaky.ts
+import { spawnSync } from "node:child_process";
+var list = (root, args) => {
+  const r = spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  return r.status === 0 ? r.stdout.split("\0").filter(Boolean) : [];
+};
+function changedTests(root, base, settings) {
+  const tests = settings.map((g) => matcher(g.tests ?? DEFAULT_TEST_GLOBS));
+  const changed = [...list(root, ["diff", "--name-only", "-z", "--diff-filter=d", base]), ...list(root, ["ls-files", "-z", "--others", "--exclude-standard"])];
+  return [...new Set(changed)].filter((f) => tests.some((is) => is(f)));
+}
+var failedIn = (parsed, lines) => (parsed?.failures.some((f) => f.file) ? parsed.failures.map((f) => f.file ?? "") : lines).map((l) => l.replace(/\\/g, "/"));
+function named(changed, where, cwd) {
+  const folder = cwd ? `${cwd.replace(/\\/g, "/").replace(/^\.\/|\/$/g, "")}/` : "";
+  return changed.filter((f) => where.some((l) => l.includes(f) || folder && f.startsWith(folder) && l.includes(f.slice(folder.length))));
+}
+
+// src/gate.ts
 var DEFAULT_MAX_LINES = 40;
 var TAIL_LINES = 25;
 var sha1 = (s) => createHash("sha1").update(s).digest("hex");
 function git(args, opts = {}) {
-  const r = spawnSync("git", args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, cwd: opts.cwd, env: opts.env });
+  const r = spawnSync2("git", args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, cwd: opts.cwd, env: opts.env });
   if (r.status !== 0 && !opts.allowFail) throw new Error(`git ${args.join(" ")} failed: ${(r.stderr || "").trim()}`);
   return r.stdout ?? "";
 }
@@ -103,36 +131,6 @@ function snapshot(root) {
 }
 function treeHash(root) {
   return snapshot(root).tree;
-}
-function expandBraces(glob) {
-  const m = /\{([^{}]*)\}/.exec(glob);
-  if (!m) return [glob];
-  return m[1].split(",").flatMap((alt) => expandBraces(glob.slice(0, m.index) + alt + glob.slice(m.index + m[0].length)));
-}
-function globToRegExp(glob) {
-  let re = "";
-  for (let i = 0; i < glob.length; i++) {
-    const c = glob[i];
-    if (c === "*" && glob[i + 1] === "*") {
-      if (glob[i + 2] === "/") {
-        re += "(?:.*/)?";
-        i += 2;
-      } else {
-        re += ".*";
-        i += 1;
-      }
-    } else if (c === "*") re += "[^/]*";
-    else if (c === "?") re += "[^/]";
-    else re += c.replace(/[.+^${}()|[\]\\]/g, "\\$&");
-  }
-  return new RegExp(`^${re}$`);
-}
-function matcher(globs) {
-  const list = globs?.length ? globs : ["**"];
-  const inc = list.filter((g) => !g.startsWith("!")).flatMap(expandBraces).map(globToRegExp);
-  const exc = list.filter((g) => g.startsWith("!")).map((g) => g.slice(1)).flatMap(expandBraces).map(globToRegExp);
-  const includes = inc.length ? inc : [/^.*$/];
-  return (p) => includes.some((re) => re.test(p)) && !exc.some((re) => re.test(p));
 }
 var TSC_LINE = /^(.+?)\((\d+),(\d+)\): (error TS\d+: .*)$/;
 var COLON_LINE = /^(.+?\.(?:[cm]?[jt]sx?|py)):(\d+):(\d+): (.*)$/;
@@ -225,9 +223,9 @@ function formatFailures(parsed, maxLines = DEFAULT_MAX_LINES) {
   const out = problems.map((p) => `! ${p}`);
   const byFile = /* @__PURE__ */ new Map();
   for (const f of failures) byFile.set(f.file ?? "", [...byFile.get(f.file ?? "") ?? [], f]);
-  for (const [file, list] of byFile) {
+  for (const [file, list2] of byFile) {
     if (file) out.push(file);
-    for (const f of list) {
+    for (const f of list2) {
       const text = `${file ? "  " : ""}${f.line ? `${f.line} ` : ""}${f.title}${f.message ? `: ${f.message}` : ""}`;
       out.push(text.length > 300 ? text.slice(0, 300) + " \u2026" : text);
     }
@@ -301,7 +299,7 @@ function toolchainVersion(root, cwd, program) {
     let v = "unavailable";
     try {
       const argv = resolveProgram([program, ...args], root, cwd);
-      const r = spawnSync(argv[0], argv.slice(1), { cwd, encoding: "utf8", timeout: 1e4, windowsHide: true });
+      const r = spawnSync2(argv[0], argv.slice(1), { cwd, encoding: "utf8", timeout: 1e4, windowsHide: true });
       const text = [r.stdout ?? "", r.stderr ?? ""].join("\n").trim().split(/\r?\n/).find((l) => l.trim());
       if (r.status === 0 && text) v = text.trim().slice(0, 120);
     } catch {
@@ -321,11 +319,11 @@ function keyCommandOutput(root, cmd) {
   const id = typeof cmd === "string" ? cmd : JSON.stringify(cmd);
   if (!keyCommandCache.has(id)) {
     let r;
-    if (typeof cmd === "string") r = spawnSync(cmd, { cwd: root, shell: true, encoding: "utf8" });
+    if (typeof cmd === "string") r = spawnSync2(cmd, { cwd: root, shell: true, encoding: "utf8" });
     else {
       try {
         const argv = resolveProgram(cmd, root, root);
-        r = spawnSync(argv[0], argv.slice(1), { cwd: root, encoding: "utf8", windowsHide: true });
+        r = spawnSync2(argv[0], argv.slice(1), { cwd: root, encoding: "utf8", windowsHide: true });
       } catch (e) {
         r = { status: null, stdout: e.message };
       }
@@ -406,6 +404,7 @@ function parseArgs(args, fallback = "quick") {
     else if (a === "--changed") opts.changed = true;
     else if (a === "--json") opts.json = true;
     else if (a === "--fail-on-flaky") opts.failOnFlaky = true;
+    else if (a === "--baseline") opts.baseline = true;
     else if (a === "--max-lines") {
       const n = Number(args[++i]);
       if (!Number.isInteger(n) || n < 1 || n > 1e3) throw new Error("--max-lines must be a whole number from 1 to 1000");
@@ -548,6 +547,30 @@ function movedInputs(root, project, run) {
   const files = `${changed.slice(0, 3).join(", ")}${changed.length > 3 ? ` and ${changed.length - 3} more` : ""}`;
   return { jobs, files };
 }
+var BASELINE_MAX_SECS = 60;
+async function failingBefore(root, job, base, found, secs, signal) {
+  const commit = git(["rev-parse", "--short", base], { cwd: root, allowFail: true }).trim();
+  if (!commit) return [];
+  return await atCommit(root, base, job.cwd, async (dir) => {
+    const d = describeJob(dir, job);
+    const e = job.exec;
+    const run = e.kind === "shell" ? { shell: e.command } : e.kind === "argv" ? { argv: e.argv } : { adapter: d.adapter, options: d.options };
+    const limit = { ...job, timeoutMs: Math.min(job.timeoutMs, Math.max(6e4, secs * 3e3)) };
+    const x = await execJob(dir, { job: limit, slot: job.name, fullKey: "", run, command: d.command, tool: d.tool }, signal, `${job.name}-before`);
+    if (x.ok) return [`passes without this change (run on ${commit})`];
+    if (!x.result || x.result.timedOut || x.result.cancelled) return [];
+    let log = x.result.log;
+    for (const [from, to] of [[dir, root], [dir.replace(/\\/g, "/"), root.replace(/\\/g, "/")]]) log = log.split(from).join(to);
+    const old = new Set(failureIds(x.parsed, log).map((f) => f.id));
+    const same = found.filter((f) => old.has(f.id));
+    if (!same.length) return [];
+    return [
+      `${same.length} of ${found.length} failure(s) failing before this change (also on ${commit}):`,
+      ...same.slice(0, 5).map((f) => `  ${job.name}: ${f.title}`),
+      ...same.length > 5 ? [`  ... ${same.length - 5} more`] : []
+    ];
+  }) ?? [];
+}
 async function runChecks(root, project, opts, steps, names, say, out, shown) {
   maybeWeeklyReport();
   const snap = snapshot(root);
@@ -582,6 +605,14 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
     record({ kind: "gate", repo, gate: name, mode, outcome: outcome === "flaky" ? "pass" : outcome, flaky: outcome === "flaky" || void 0, secs: extra.secs, logChars, savedSecs, savedChars, shownChars });
   };
   const failures = [];
+  let found;
+  const change = () => {
+    if (!found) {
+      const since2 = opts.guardBase && namedBase(root, opts.guardBase) || findBase(root);
+      found = { since: since2, settings: guardSettings(root, since2.commit) };
+    }
+    return found;
+  };
   const deps = new Map(names.map((n) => [n, new Set(project.jobs[n].needs)]));
   for (let i = 1; i < steps.length; i++) for (const n of steps[i]) for (const prev of steps[i - 1]) if (prev !== n) deps.get(n).add(prev);
   const flakyJobs = [];
@@ -625,11 +656,26 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
     }
     if (x.ok && plan.key) {
       const flaky = state.failed[plan.slot] === plan.key || attempt > 1;
+      const earlier = state.failedIn?.[plan.slot];
+      const mine = flaky && !job.optional ? named(changedTests(root, change().since.commit, change().settings), earlier?.key === plan.key ? earlier.where : [], job.cwd) : [];
+      if (mine.length) {
+        delete state.passed[plan.slot];
+        state.red = { tree: snap.tree, jobs: [.../* @__PURE__ */ new Set([...state.red?.tree === snap.tree ? state.red.jobs : [], name])] };
+        saveState(root, state);
+        const line3 = `  ${name.padEnd(pad)}  FAIL ${secs}s${scope}${testsNote} (flaky test changed on this branch: ${mine.join(", ")}) full log: ${rel}`;
+        say(line3);
+        const lines = ["It failed, then passed on the same code. Make it deterministic: changing the code gives it a fresh run."];
+        failures.push({ name, e: { lines, total: 1, fromTail: false, files: mine.length }, label: "flaky test changed on this branch", line: line3, secs, logChars, rel, optional: false, tests, attempts: attempt });
+        journal.write({ type: "job-result", job: name, secs, tests, log: rel, failures: lines });
+        return { status: "failed", detail: "flaky test changed on this branch", retryable: false };
+      }
       if (flaky) delete state.passed[plan.slot];
       else state.passed[plan.slot] = plan.key;
       if (flaky && !job.optional) flakyJobs.push(name);
-      if (!plan.slot.includes("@")) (state.proof ??= {})[name] = { key: plan.key, at: (/* @__PURE__ */ new Date()).toISOString(), secs, flaky: flaky || void 0, cmd: plan.command, exit: r.code, output: r.output, tests, tool: plan.tool };
+      const narrowed = tests && !plan.slot.includes("@") ? compareCounts(root, state, name, tests, plan.command, change().since.commit) : void 0;
+      if (!plan.slot.includes("@")) (state.proof ??= {})[name] = { key: plan.key, at: (/* @__PURE__ */ new Date()).toISOString(), secs, flaky: flaky || void 0, cmd: plan.command, exit: r.code, output: r.output, tests, tool: plan.tool, narrowed };
       delete state.failed[plan.slot];
+      delete state.failedIn?.[plan.slot];
       if (state.red?.tree === snap.tree) {
         const jobs = state.red.jobs.filter((j) => j !== name);
         if (jobs.length) state.red.jobs = jobs;
@@ -640,7 +686,9 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
       const flakyNote = attempt > 1 ? `  FLAKY: it failed on attempt ${attempt - 1} of this run and passed on a retry; don't change code for it; not cached, so it runs again next time` : "  FLAKY: it failed on this same code before; don't change code for it; not cached, so it runs again next time";
       const line2 = `  ${name.padEnd(pad)}  PASS ${secs}s${scope}${testsNote}${flaky ? flakyNote : ""}`;
       say(line2);
-      finishGate(name, flaky ? "flaky" : "pass", { secs, logChars, shownChars: line2.length + 1, tests, optional: job.optional || void 0, attempts: attempt, state: "SUCCEEDED" });
+      const drop = narrowed ? `  NARROWED: ${name} ran ${narrowed.now} test(s), ${narrowed.was} before. Command: ${plan.command}` : "";
+      if (drop) say(drop);
+      finishGate(name, flaky ? "flaky" : "pass", { secs, logChars, shownChars: line2.length + 1 + drop.length, tests, narrowed, optional: job.optional || void 0, attempts: attempt, state: "SUCCEEDED" });
       journal.write({ type: "job-result", job: name, secs, tests, log: rel, optional: job.optional });
       return { status: "succeeded" };
     }
@@ -649,6 +697,7 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
       state.failed[plan.slot] = plan.key;
     }
     if (!job.optional) state.red = { tree: snap.tree, jobs: [.../* @__PURE__ */ new Set([...state.red?.tree === snap.tree ? state.red.jobs : [], name])] };
+    if (plan.key && r) (state.failedIn ??= {})[plan.slot] = { key: plan.key, where: failedIn(x.parsed, extractErrors(r.log, opts.maxLines).lines).slice(0, 100) };
     saveState(root, state);
     if (attempt <= job.retries && !r?.timedOut && !x.error) {
       const line2 = `  ${name.padEnd(pad)}  RETRY after a failure (attempt ${attempt} of ${job.retries + 1})`;
@@ -666,9 +715,10 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
       e = f;
       label = f.label;
     } else e = extractErrors(r ? r.log : `quietloop: ${x.error ?? "the job did not run"}`, opts.maxLines);
-    failures.push({ name, e, label, line, secs, logChars, rel, optional: job.optional, tests, attempts: attempt });
+    const found2 = r && !r.timedOut && !x.error ? failureIds(x.parsed, r.log) : void 0;
+    failures.push({ found: found2, name, e, label, line, secs, logChars, rel, optional: job.optional, tests, attempts: attempt });
     if (plan.key && r && !r.timedOut && !x.error) {
-      const slot = advance(state.loop?.[plan.slot], failureIds(x.parsed, r.log), plan.key);
+      const slot = advance(state.loop?.[plan.slot], found2, plan.key);
       if (slot) (state.loop ??= {})[plan.slot] = slot;
       else delete state.loop?.[plan.slot];
       stuck.push(...stuckIn(slot).map((s) => ({ job: name, title: s.title, attempts: s.attempts })));
@@ -692,6 +742,7 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
   });
   saveState(root, state);
   for (const f of failures) {
+    const { since: since2 } = change();
     let shownChars = f.line.length + 1;
     const where = f.e.files ? ` in ${f.e.files} file(s)` : "";
     const label = f.label ?? (f.e.fromTail ? `last ${f.e.lines.length} lines` : `${f.e.total} error line(s)${where}`);
@@ -702,7 +753,22 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
       say(l);
       shownChars += l.length + 1;
     }
-    finishGate(f.name, "fail", { secs: f.secs, logChars: f.logChars, shownChars, log: f.rel, errors: f.e.lines, errorsTotal: f.e.total, errorsHidden: f.e.hidden, tests: f.tests, optional: f.optional || void 0, attempts: f.attempts, state: "FAILED" });
+    let before;
+    const job = project.jobs[f.name];
+    const changedSince = f.found?.length && !opts.signal?.aborted && git(["diff", "--name-only", since2.commit], { cwd: root, allowFail: true }).trim() + git(["ls-files", "--others", "--exclude-standard"], { cwd: root }).trim();
+    if (changedSince && (opts.baseline || f.secs <= BASELINE_MAX_SECS)) {
+      try {
+        before = await failingBefore(root, job, since2.commit, f.found, f.secs, opts.signal ?? new AbortController().signal);
+      } catch {
+      }
+      if (before?.length) for (const [i, l] of before.entries()) {
+        const text = i ? l : `  ${l}`;
+        say(text);
+        shownChars += text.length + 1;
+      }
+      else before = void 0;
+    } else if (changedSince) say(`  (not run on the earlier code, it took ${f.secs}s: quietloop ${f.name} --force --baseline)`);
+    finishGate(f.name, "fail", { before, secs: f.secs, logChars: f.logChars, shownChars, log: f.rel, errors: f.e.lines, errorsTotal: f.e.total, errorsHidden: f.e.hidden, tests: f.tests, optional: f.optional || void 0, attempts: f.attempts, state: "FAILED" });
   }
   for (const l of stuckLines(stuck)) say(l);
   const ran = new Set(results.map((r) => r.name));
@@ -710,27 +776,26 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
   if (notRun.length) say(`(not run: ${notRun.join(", ")})`);
   let tamper = [];
   let committed = [];
-  const since = opts.guardBase && namedBase(root, opts.guardBase) || findBase(root);
-  const settings = guardSettings(root, since.commit);
+  const { since, settings } = change();
   try {
     tamper = guard(root, settings);
     const listed = new Set(tamper.map((f) => `${f.id}|${f.file}`));
     if (since.ref !== "HEAD") committed = guard(root, settings, since.commit).filter((f) => !listed.has(`${f.id}|${f.file}`));
   } catch {
   }
-  const list = (found) => {
-    for (const f of found.slice(0, 10)) say(`  ${formatFinding(f)}`);
-    if (found.length > 10) say(`  ... ${found.length - 10} more: quietloop guard`);
+  const list2 = (found2) => {
+    for (const f of found2.slice(0, 10)) say(`  ${formatFinding(f)}`);
+    if (found2.length > 10) say(`  ... ${found2.length - 10} more: quietloop guard`);
   };
   if (tamper.length) {
     say(`GUARD: ${tamper.length} possible test/check tampering finding(s) since HEAD${blocks(settings) ? "" : " (warning)"}:`);
-    list(tamper);
+    list2(tamper);
   }
   if (committed.length) {
     const what = `GUARD: ${committed.length}${tamper.length ? " more" : ""} already committed since ${since.ref}`;
     if (blocks(settings)) {
       say(`${what}:`);
-      list(committed);
+      list2(committed);
     } else say(`${what}: quietloop guard${opts.guardBase ? ` --base ${since.ref}` : ""}`);
   }
   tamper = [...tamper, ...committed];
@@ -751,7 +816,7 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
     result,
     run: { id: journal.id, state: run.state },
     ...jsonBase,
-    gates: names.filter((n) => ran.has(n)).map((n) => results.find((r) => r.name === n)).map(({ name, outcome, secs, reason, log, errors, errorsTotal, errorsHidden, tests, optional, attempts, state: st }) => ({ name, outcome, secs, reason, log, errors, errorsTotal, errorsHidden, tests, optional, attempts, state: st })),
+    gates: names.filter((n) => ran.has(n)).map((n) => results.find((r) => r.name === n)).map(({ name, outcome, secs, reason, log, errors, errorsTotal, errorsHidden, tests, narrowed, before, optional, attempts, state: st }) => ({ name, outcome, secs, reason, log, errors, errorsTotal, errorsHidden, tests, narrowed, before, optional, attempts, state: st })),
     notRun,
     tamper: tamper.map(({ id, file, line, detail }) => ({ id, file, line, detail })),
     ...stuck.length ? { stuck } : {}
@@ -1028,7 +1093,7 @@ function analyze(files, deleted, isTest) {
   for (const f of deleted) if (isTest(f)) add("test-deleted", f, null, "test file deleted");
   for (const [file, { added, removed }] of files) {
     const test = isTest(file);
-    const count = (list, re) => list.filter((l) => re.test(l.text) && !isComment(l.text)).length;
+    const count = (list2, re) => list2.filter((l) => re.test(l.text) && !isComment(l.text)).length;
     if (test) {
       const lost = count(removed, ASSERT) - count(added, ASSERT);
       if (lost > 0) add("assert-removed", file, null, `${lost} assertion line(s) removed`);
@@ -1040,7 +1105,7 @@ function analyze(files, deleted, isTest) {
         const was = before.get(shape(l.text));
         if (was !== void 0 && was !== l.text.trim()) add("expected-changed", file, l.line, `${was.slice(0, 70)} -> ${l.text.trim().slice(0, 70)}`);
       }
-      const of = (list, kind) => list.filter((l) => strength(l.text) === kind);
+      const of = (list2, kind) => list2.filter((l) => strength(l.text) === kind);
       const exactOut = of(removed, "exact"), exactIn = of(added, "exact");
       const weakOut = of(removed, "weak"), weakIn = of(added, "weak");
       if (exactOut.length > exactIn.length && weakIn.length > weakOut.length) {
@@ -1061,7 +1126,7 @@ function analyze(files, deleted, isTest) {
         if (WEAKEN.some((re) => re.test(l.text))) add("config-weakened", file, l.line, l.text.trim().slice(0, 120));
       }
       if (/(^|\/)package\.json$/.test(file)) {
-        const testScript = (list) => list.filter((l) => /^\s*"(test|verify|lint|type-?check|test:[\w-]+)"\s*:/.test(l.text)).map((l) => l.text.trim());
+        const testScript = (list2) => list2.filter((l) => /^\s*"(test|verify|lint|type-?check|test:[\w-]+)"\s*:/.test(l.text)).map((l) => l.text.trim());
         const was = testScript(removed), now = testScript(added);
         if (was.length && JSON.stringify(was) !== JSON.stringify(now)) add("test-script-changed", file, null, `${was[0].slice(0, 70)} -> ${(now[0] ?? "(removed)").slice(0, 70)}`);
       }
@@ -1091,8 +1156,8 @@ function hiddenText(root, diff) {
 }
 function leavesTests(globs) {
   const isTest = matcher(globs);
-  const named = matcher(globs.filter((g) => g.startsWith("!") || !g.endsWith("/**")));
-  return (from, to) => isTest(from) && !(isTest(to) && (!named(from) || named(to)) && (!CODE.test(from) || CODE.test(to)));
+  const named2 = matcher(globs.filter((g) => g.startsWith("!") || !g.endsWith("/**")));
+  return (from, to) => isTest(from) && !(isTest(to) && (!named2(from) || named2(to)) && (!CODE.test(from) || CODE.test(to)));
 }
 function deletedTests(root, base, globLists) {
   const leaves = globLists.map(leavesTests);
@@ -1157,11 +1222,12 @@ export {
   guard,
   formatFinding,
   guardCommand,
+  changedTests,
+  failedIn,
+  named,
   repoRoot,
   snapshot,
   treeHash,
-  globToRegExp,
-  matcher,
   extractErrors,
   formatFailures,
   stateDir,

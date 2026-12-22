@@ -1,0 +1,55 @@
+// A run that quietly covers far fewer tests than before (`pytest -k`) is shown on the receipt.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { using, write, commit, git, ql } from "./helpers/repo.mjs";
+
+// Writes a JUnit report with as many passing cases as count.txt says.
+const CHECK = `const fs = require("node:fs"); const n = Number(fs.readFileSync("count.txt", "utf8")); fs.writeFileSync("report.xml", "<testsuite>" + Array.from({ length: n }, (_, i) => '<testcase name="t' + i + '"/>').join("") + "</testsuite>");`;
+const FILES = {
+  "quietloop.yml": "version: 1\njobs:\n  test:\n    adapter: junit\n    with: { run: [node, check.cjs], report: report.xml }\n",
+  "check.cjs": CHECK,
+  "count.txt": "20",
+};
+const receipt = (dir) => JSON.parse(ql(dir, "receipt", "--json").stdout);
+
+test("a sharp drop in tests is flagged in the run and on the receipt", using(FILES, (dir) => {
+  assert.equal(ql(dir, "full").status, 0);
+  assert.equal(receipt(dir).verdict, "verified");
+  write(dir, "count.txt", "3");
+  const run = ql(dir, "full");
+  assert.equal(run.status, 0);
+  assert.match(run.stdout, /NARROWED: test ran 3 test\(s\), 20 before/);
+  const r = receipt(dir);
+  assert.equal(r.verdict, "verified-with-findings");
+  assert.deepEqual([r.checks[0].narrowed.was, r.checks[0].narrowed.now], [20, 3]);
+  const md = ql(dir, "receipt").stdout;
+  assert.match(md, /Fewer tests ran/);
+  assert.match(md, /test: 3 test\(s\), `junit: /);
+}));
+
+test("the flag stays while the same commit is the base, and a skipped run keeps it", using(FILES, (dir) => {
+  ql(dir, "full");
+  write(dir, "count.txt", "3");
+  ql(dir, "full");
+  ql(dir, "full"); // cached
+  assert.equal(receipt(dir).verdict, "verified-with-findings");
+  write(dir, "other.txt", "x");
+  ql(dir, "full"); // run again on new code: still narrow
+  assert.equal(receipt(dir).verdict, "verified-with-findings");
+}));
+
+test("once the smaller suite is committed on main it becomes the new normal", using(FILES, (dir) => {
+  ql(dir, "full");
+  write(dir, "count.txt", "3");
+  ql(dir, "full");
+  commit(dir, "remove tests");
+  write(dir, "other.txt", "x");
+  ql(dir, "full");
+  assert.equal(receipt(dir).verdict, "verified");
+}));
+
+test("a small change in the count is not flagged", using(FILES, (dir) => {
+  ql(dir, "full");
+  write(dir, "count.txt", "18");
+  assert.doesNotMatch(ql(dir, "full").stdout, /NARROWED/);
+}));

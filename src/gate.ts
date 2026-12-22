@@ -8,7 +8,7 @@
 
 import { cleanText, hiddenNote } from "./display.js";
 import { ERROR_PATTERNS, NOISE } from "./patterns.js";
-import { advance, failureIds, stuckIn, stuckLines, type Stuck } from "./loop.js";
+import { advance, failureIds, stuckIn, stuckLines, type FailureId, type Stuck } from "./loop.js";
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -17,7 +17,7 @@ import path from "node:path";
 import { record, maybeWeeklyReport } from "./stats.js";
 import { track, flushInBackground } from "./telemetry.js";
 import { guard, formatFinding } from "./guard.js";
-import { blocks, findBase, guardSettings, namedBase } from "./guard-base.js";
+import { blocks, findBase, guardSettings, namedBase, type GuardBase } from "./guard-base.js";
 import { loadProject } from "./config.js";
 import { adapterOptions, getAdapter } from "./adapters/registry.js";
 import type { Adapter, AdapterContext, Failure, Parsed } from "./adapters/types.js";
@@ -25,7 +25,13 @@ import { ExecError, redact, resolveProgram, runProcess, type ProcessResult } fro
 import { runGraph, type EngineJob, type JobOutcome, type RunState } from "./engine.js";
 import { Journal, acquireLock, markInterrupted } from "./journal.js";
 import { pinStatus, workflowFingerprint } from "./policy.js";
-import type { Job, Project, State, TamperFinding, TestCounts } from "./types.js";
+import { matcher } from "./glob.js";
+import { compareCounts } from "./narrowed.js";
+import { changedTests, failedIn, named } from "./flaky.js";
+import { atCommit } from "./before.js";
+import type { GuardConfig, Job, Narrowed, Project, State, TamperFinding, TestCounts } from "./types.js";
+
+export { globToRegExp, matcher } from "./glob.js";
 
 const DEFAULT_MAX_LINES = 40;
 const TAIL_LINES = 25;
@@ -77,35 +83,6 @@ export function snapshot(root: string): Snapshot {
 
 export function treeHash(root: string): string {
   return snapshot(root).tree;
-}
-
-/** "{a,b}" expansion, so globs like "**\/*.{ts,tsx}" work. */
-function expandBraces(glob: string): string[] {
-  const m = /\{([^{}]*)\}/.exec(glob);
-  if (!m) return [glob];
-  return m[1].split(",").flatMap((alt) => expandBraces(glob.slice(0, m.index) + alt + glob.slice(m.index + m[0].length)));
-}
-
-export function globToRegExp(glob: string): RegExp {
-  let re = "";
-  for (let i = 0; i < glob.length; i++) {
-    const c = glob[i];
-    if (c === "*" && glob[i + 1] === "*") {
-      if (glob[i + 2] === "/") { re += "(?:.*/)?"; i += 2; } else { re += ".*"; i += 1; }
-    } else if (c === "*") re += "[^/]*";
-    else if (c === "?") re += "[^/]";
-    else re += c.replace(/[.+^${}()|[\]\\]/g, "\\$&");
-  }
-  return new RegExp(`^${re}$`);
-}
-
-/** A path filter from globs; "!glob" excludes. No include globs means "everything". */
-export function matcher(globs?: string[]): (p: string) => boolean {
-  const list = globs?.length ? globs : ["**"];
-  const inc = list.filter((g) => !g.startsWith("!")).flatMap(expandBraces).map(globToRegExp);
-  const exc = list.filter((g) => g.startsWith("!")).map((g) => g.slice(1)).flatMap(expandBraces).map(globToRegExp);
-  const includes = inc.length ? inc : [/^.*$/];
-  return (p) => includes.some((re) => re.test(p)) && !exc.some((re) => re.test(p));
 }
 
 const TSC_LINE = /^(.+?)\((\d+),(\d+)\): (error TS\d+: .*)$/;
@@ -395,7 +372,7 @@ export function quoteFileFor(f: string, platform: NodeJS.Platform = process.plat
   return `'${f.replace(/'/g, "'\\''")}'`;
 }
 
-export interface CheckOptions { force: boolean; changed: boolean; json: boolean; maxLines: number; targets: string[]; /** A mandatory job that only passed flakily fails the run. */ failOnFlaky?: boolean; signal?: AbortSignal; /** What the tamper guard compares with; default findBase(). */ guardBase?: string }
+export interface CheckOptions { force: boolean; changed: boolean; json: boolean; maxLines: number; targets: string[]; /** A mandatory job that only passed flakily fails the run. */ failOnFlaky?: boolean; /** Run a failed check on the base commit however long it took. */ baseline?: boolean; signal?: AbortSignal; /** What the tamper guard compares with; default findBase(). */ guardBase?: string }
 
 export function parseArgs(args: string[], fallback = "quick"): CheckOptions {
   const opts: CheckOptions = { force: false, changed: false, json: false, maxLines: DEFAULT_MAX_LINES, targets: [] };
@@ -405,6 +382,7 @@ export function parseArgs(args: string[], fallback = "quick"): CheckOptions {
     else if (a === "--changed") opts.changed = true;
     else if (a === "--json") opts.json = true;
     else if (a === "--fail-on-flaky") opts.failOnFlaky = true;
+    else if (a === "--baseline") opts.baseline = true;
     else if (a === "--max-lines") {
       const n = Number(args[++i]);
       if (!Number.isInteger(n) || n < 1 || n > 1000) throw new Error("--max-lines must be a whole number from 1 to 1000");
@@ -524,6 +502,10 @@ export interface GateResult {
   /** Failure lines found in the output (before the cap) and how many the cap left out. */
   errorsTotal?: number;
   errorsHidden?: number;
+  /** Set when far fewer tests ran than the last time. */
+  narrowed?: Narrowed;
+  /** What running this failed check on the code from before the change showed. */
+  before?: string[];
 }
 
 /** What one run cost the agent. All token figures are estimates (see ESTIMATE_METHOD), not provider billing. */
@@ -612,7 +594,36 @@ function movedInputs(root: string, project: Project, run: { json: CheckJson; sna
   return { jobs, files };
 }
 
-interface FailureShow { name: string; e: Extracted; label?: string; line: string; secs: number; logChars: number; rel: string; optional: boolean; tests?: TestCounts; attempts: number }
+/** A failed check is also run on the code from before the change when that costs no more than this. */
+const BASELINE_MAX_SECS = 60;
+
+/** Runs a failed check on the base commit and says which of its failures were there already. */
+async function failingBefore(root: string, job: Job, base: string, found: FailureId[], secs: number, signal: AbortSignal): Promise<string[]> {
+  const commit = git(["rev-parse", "--short", base], { cwd: root, allowFail: true }).trim();
+  if (!commit) return [];
+  return (await atCommit(root, base, job.cwd, async (dir) => {
+    const d = describeJob(dir, job);
+    const e = job.exec;
+    const run: JobPlan["run"] = e.kind === "shell" ? { shell: e.command } : e.kind === "argv" ? { argv: e.argv } : { adapter: d.adapter!, options: d.options! };
+    const limit = { ...job, timeoutMs: Math.min(job.timeoutMs, Math.max(60_000, secs * 3000)) };
+    const x = await execJob(dir, { job: limit, slot: job.name, fullKey: "", run, command: d.command, tool: d.tool }, signal, `${job.name}-before`);
+    if (x.ok) return [`passes without this change (run on ${commit})`];
+    if (!x.result || x.result.timedOut || x.result.cancelled) return [];
+    // Paths in the output name the temporary folder; as the real repo they compare equal.
+    let log = x.result.log;
+    for (const [from, to] of [[dir, root], [dir.replace(/\\/g, "/"), root.replace(/\\/g, "/")]]) log = log.split(from).join(to);
+    const old = new Set(failureIds(x.parsed, log).map((f) => f.id));
+    const same = found.filter((f) => old.has(f.id));
+    if (!same.length) return [];
+    return [
+      `${same.length} of ${found.length} failure(s) failing before this change (also on ${commit}):`,
+      ...same.slice(0, 5).map((f) => `  ${job.name}: ${f.title}`),
+      ...(same.length > 5 ? [`  ... ${same.length - 5} more`] : []),
+    ];
+  })) ?? [];
+}
+
+interface FailureShow { found?: FailureId[]; name: string; e: Extracted; label?: string; line: string; secs: number; logChars: number; rel: string; optional: boolean; tests?: TestCounts; attempts: number }
 
 async function runChecks(
   root: string, project: Project, opts: CheckOptions, steps: string[][], names: string[],
@@ -658,6 +669,15 @@ async function runChecks(
   };
 
   const failures: FailureShow[] = [];
+  // Where the change started. Looked up when first needed: a run that only skips or passes must not pay for it early.
+  let found: { since: GuardBase; settings: GuardConfig[] } | undefined;
+  const change = () => {
+    if (!found) {
+      const since = (opts.guardBase && namedBase(root, opts.guardBase)) || findBase(root);
+      found = { since, settings: guardSettings(root, since.commit) };
+    }
+    return found;
+  };
 
   // Implicit edges: each job waits for the step before it, so a red step stops the run as before.
   const deps = new Map<string, Set<string>>(names.map((n) => [n, new Set(project.jobs[n].needs)]));
@@ -705,13 +725,29 @@ async function runChecks(
     }
     if (x.ok && plan.key) {
       const flaky = state.failed[plan.slot] === plan.key || attempt > 1;
+      const earlier = state.failedIn?.[plan.slot];
+      const mine = flaky && !job.optional ? named(changedTests(root, change().since.commit, change().settings), earlier?.key === plan.key ? earlier.where : [], job.cwd) : [];
+      if (mine.length) {
+        // Stays recorded as failed on this code, so running it again does not turn it green.
+        delete state.passed[plan.slot];
+        state.red = { tree: snap.tree, jobs: [...new Set([...(state.red?.tree === snap.tree ? state.red.jobs : []), name])] };
+        saveState(root, state);
+        const line = `  ${name.padEnd(pad)}  FAIL ${secs}s${scope}${testsNote} (flaky test changed on this branch: ${mine.join(", ")}) full log: ${rel}`;
+        say(line);
+        const lines = ["It failed, then passed on the same code. Make it deterministic: changing the code gives it a fresh run."];
+        failures.push({ name, e: { lines, total: 1, fromTail: false, files: mine.length }, label: "flaky test changed on this branch", line, secs, logChars, rel, optional: false, tests, attempts: attempt });
+        journal.write({ type: "job-result", job: name, secs, tests, log: rel, failures: lines });
+        return { status: "failed", detail: "flaky test changed on this branch", retryable: false };
+      }
       // A flaky pass is not cached: only a clean pass may be skipped next time.
       if (flaky) delete state.passed[plan.slot];
       else state.passed[plan.slot] = plan.key;
       if (flaky && !job.optional) flakyJobs.push(name);
       // Evidence for `quietloop receipt`: when this full check last passed on these exact inputs.
-      if (!plan.slot.includes("@")) (state.proof ??= {})[name] = { key: plan.key, at: new Date().toISOString(), secs, flaky: flaky || undefined, cmd: plan.command, exit: r!.code, output: r!.output, tests, tool: plan.tool };
+      const narrowed = tests && !plan.slot.includes("@") ? compareCounts(root, state, name, tests, plan.command, change().since.commit) : undefined;
+      if (!plan.slot.includes("@")) (state.proof ??= {})[name] = { key: plan.key, at: new Date().toISOString(), secs, flaky: flaky || undefined, cmd: plan.command, exit: r!.code, output: r!.output, tests, tool: plan.tool, narrowed };
       delete state.failed[plan.slot];
+      delete state.failedIn?.[plan.slot];
       if (state.red?.tree === snap.tree) {
         const jobs = state.red.jobs.filter((j) => j !== name);
         if (jobs.length) state.red.jobs = jobs; else delete state.red;
@@ -724,12 +760,15 @@ async function runChecks(
         : "  FLAKY: it failed on this same code before; don't change code for it; not cached, so it runs again next time";
       const line = `  ${name.padEnd(pad)}  PASS ${secs}s${scope}${testsNote}${flaky ? flakyNote : ""}`;
       say(line);
-      finishGate(name, flaky ? "flaky" : "pass", { secs, logChars, shownChars: line.length + 1, tests, optional: job.optional || undefined, attempts: attempt, state: "SUCCEEDED" });
+      const drop = narrowed ? `  NARROWED: ${name} ran ${narrowed.now} test(s), ${narrowed.was} before. Command: ${plan.command}` : "";
+      if (drop) say(drop);
+      finishGate(name, flaky ? "flaky" : "pass", { secs, logChars, shownChars: line.length + 1 + drop.length, tests, narrowed, optional: job.optional || undefined, attempts: attempt, state: "SUCCEEDED" });
       journal.write({ type: "job-result", job: name, secs, tests, log: rel, optional: job.optional });
       return { status: "succeeded" };
     }
     if (plan.key) { delete state.passed[plan.slot]; state.failed[plan.slot] = plan.key; }
     if (!job.optional) state.red = { tree: snap.tree, jobs: [...new Set([...(state.red?.tree === snap.tree ? state.red.jobs : []), name])] };
+    if (plan.key && r) (state.failedIn ??= {})[plan.slot] = { key: plan.key, where: failedIn(x.parsed, extractErrors(r.log, opts.maxLines).lines).slice(0, 100) };
     saveState(root, state);
     if (attempt <= job.retries && !r?.timedOut && !x.error) {
       const line = `  ${name.padEnd(pad)}  RETRY after a failure (attempt ${attempt} of ${job.retries + 1})`;
@@ -747,10 +786,11 @@ async function runChecks(
       e = f;
       label = f.label;
     } else e = extractErrors(r ? r.log : `quietloop: ${x.error ?? "the job did not run"}`, opts.maxLines);
-    failures.push({ name, e, label, line, secs, logChars, rel, optional: job.optional, tests, attempts: attempt });
+    const found = r && !r.timedOut && !x.error ? failureIds(x.parsed, r.log) : undefined;
+    failures.push({ found, name, e, label, line, secs, logChars, rel, optional: job.optional, tests, attempts: attempt });
     // A run that could not finish says nothing about whether the failure moved.
     if (plan.key && r && !r.timedOut && !x.error) {
-      const slot = advance(state.loop?.[plan.slot], failureIds(x.parsed, r.log), plan.key);
+      const slot = advance(state.loop?.[plan.slot], found!, plan.key);
       if (slot) (state.loop ??= {})[plan.slot] = slot;
       else delete state.loop?.[plan.slot];
       stuck.push(...stuckIn(slot).map((s) => ({ job: name, title: s.title, attempts: s.attempts })));
@@ -773,13 +813,23 @@ async function runChecks(
   saveState(root, state);
 
   for (const f of failures) {
+    const { since } = change();
     let shownChars = f.line.length + 1;
     const where = f.e.files ? ` in ${f.e.files} file(s)` : "";
     const label = f.label ?? (f.e.fromTail ? `last ${f.e.lines.length} lines` : `${f.e.total} error line(s)${where}`);
     const head = `--- ${f.name}: ${label}${f.e.cut ? `, first ${opts.maxLines} lines shown, ${f.e.hidden} more hidden: quietloop log ${f.name} --grep <text>` : ""} ---`;
     say(head); shownChars += head.length + 1;
     for (const l of f.e.lines) { say(l); shownChars += l.length + 1; }
-    finishGate(f.name, "fail", { secs: f.secs, logChars: f.logChars, shownChars, log: f.rel, errors: f.e.lines, errorsTotal: f.e.total, errorsHidden: f.e.hidden, tests: f.tests, optional: f.optional || undefined, attempts: f.attempts, state: "FAILED" });
+    // Is it old breakage? Only worth asking when there is a change to take away.
+    let before: string[] | undefined;
+    const job = project.jobs[f.name];
+    const changedSince = f.found?.length && !opts.signal?.aborted && git(["diff", "--name-only", since.commit], { cwd: root, allowFail: true }).trim() + git(["ls-files", "--others", "--exclude-standard"], { cwd: root }).trim();
+    if (changedSince && (opts.baseline || f.secs <= BASELINE_MAX_SECS)) {
+      try { before = await failingBefore(root, job, since.commit, f.found!, f.secs, opts.signal ?? new AbortController().signal); } catch { /* a label, never a reason to fail the run */ }
+      if (before?.length) for (const [i, l] of before.entries()) { const text = i ? l : `  ${l}`; say(text); shownChars += text.length + 1; }
+      else before = undefined;
+    } else if (changedSince) say(`  (not run on the earlier code, it took ${f.secs}s: quietloop ${f.name} --force --baseline)`);
+    finishGate(f.name, "fail", { before, secs: f.secs, logChars: f.logChars, shownChars, log: f.rel, errors: f.e.lines, errorsTotal: f.e.total, errorsHidden: f.e.hidden, tests: f.tests, optional: f.optional || undefined, attempts: f.attempts, state: "FAILED" });
   }
   for (const l of stuckLines(stuck)) say(l);
   const ran = new Set(results.map((r) => r.name));
@@ -789,8 +839,7 @@ async function runChecks(
   // Uncommitted ones are listed; ones already committed on this branch are only counted, unless they fail the run.
   let tamper: TamperFinding[] = [];
   let committed: TamperFinding[] = [];
-  const since = (opts.guardBase && namedBase(root, opts.guardBase)) || findBase(root);
-  const settings = guardSettings(root, since.commit);
+  const { since, settings } = change();
   try {
     tamper = guard(root, settings);
     const listed = new Set(tamper.map((f) => `${f.id}|${f.file}`));
@@ -828,7 +877,7 @@ async function runChecks(
     run: { id: journal.id, state: run.state },
     ...jsonBase,
     gates: names.filter((n) => ran.has(n)).map((n) => results.find((r) => r.name === n)!)
-      .map(({ name, outcome, secs, reason, log, errors, errorsTotal, errorsHidden, tests, optional, attempts, state: st }) => ({ name, outcome, secs, reason, log, errors, errorsTotal, errorsHidden, tests, optional, attempts, state: st })),
+      .map(({ name, outcome, secs, reason, log, errors, errorsTotal, errorsHidden, tests, narrowed, before, optional, attempts, state: st }) => ({ name, outcome, secs, reason, log, errors, errorsTotal, errorsHidden, tests, narrowed, before, optional, attempts, state: st })),
     notRun,
     tamper: tamper.map(({ id, file, line, detail }) => ({ id, file, line, detail })),
     ...(stuck.length ? { stuck } : {}),

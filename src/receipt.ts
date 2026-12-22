@@ -20,7 +20,7 @@ import { loadProject, sha256 } from "./config.js";
 import { pinStatus, workflowFingerprint } from "./policy.js";
 import { readJUnit } from "./adapters/junit.js";
 import { VERSION } from "./meta.js";
-import type { OutputDigest, Project, TestCounts } from "./types.js";
+import type { Narrowed, OutputDigest, Project, TestCounts } from "./types.js";
 
 export const STATEMENT_TYPE = "https://in-toto.io/Statement/v1";
 export const PREDICATE_TYPE = "https://github.com/litsense-labs/quietloop/receipt/v3";
@@ -64,6 +64,7 @@ export interface ReceiptCheck {
   exit?: number | null;
   output?: OutputDigest | null;
   tests?: TestCounts | null;
+  narrowed?: Narrowed;
   claim?: { source: string; sha256: string; note?: string };
 }
 
@@ -90,7 +91,7 @@ export interface Receipt {
 /** The workflow a receipt covers: --workflow, else "full", else every job. */
 function receiptJobs(p: Project, workflow?: string): { name: string; jobs: string[] } {
   const name = workflow ?? (p.workflows.full ? "full" : "all");
-  if (workflow && !p.workflows[workflow] && !p.jobs[workflow]) throw new Error(`Unknown workflow: ${workflow}. Workflows: ${Object.keys(p.workflows).join(", ") || "(none)"}`);
+  if (workflow && workflow !== "quick" && workflow !== "full" && !p.workflows[workflow] && !p.jobs[workflow]) throw new Error(`Unknown workflow: ${workflow}. Workflows: ${Object.keys(p.workflows).join(", ") || "(none)"}`);
   const listed = p.workflows[name] ? p.workflows[name].steps.flat() : p.jobs[name] ? [name] : Object.keys(p.jobs);
   const all = new Set<string>();
   const add = (n: string) => { if (all.has(n)) return; all.add(n); p.jobs[n].needs.forEach(add); };
@@ -104,7 +105,7 @@ export function verdictOf(checks: ReceiptCheck[], pin: "none" | "match" | "misma
   const allPass = required.length > 0 && required.every((c) => c.result === "pass");
   const claimed = required.filter((c) => c.result === "pass" && c.evidence === "claimed");
   return !allPass || pin === "mismatch" ? "not-verified"
-    : tamperCount ? "verified-with-findings" : claimed.length ? "verified-with-claims" : "verified";
+    : tamperCount || checks.some((c) => c.narrowed) ? "verified-with-findings" : claimed.length ? "verified-with-claims" : "verified";
 }
 
 /** The receipt as data. Pure apart from reading git, the config, quietloop's saved state and the environment. */
@@ -138,6 +139,7 @@ export function buildReceipt(root: string, { base: ref, workflow }: { base?: str
         exit: known && proof!.exit !== undefined ? proof!.exit : null,
         output: known && proof!.output ? proof!.output : null,
         tests: known && proof!.tests ? proof!.tests : null,
+        ...(known && proof!.narrowed ? { narrowed: proof!.narrowed } : {}),
       };
     }
     if (state.failed?.[name] === key) return { ...base, result: "fail", evidence: "observed" };
@@ -162,6 +164,7 @@ export function buildReceipt(root: string, { base: ref, workflow }: { base?: str
     ...required.filter((c) => c.result !== "pass").map((c) => `${c.name} ${c.result === "fail" ? `failed${repeated(c.name)}${blockedNote(c.name)}` : "not run on this code"}`),
     ...claimed.map((c) => `${c.name} passed by claim (${c.claim!.source}), not run by quietloop`),
     ...checks.filter((c) => !c.mandatory && c.result === "fail").map((c) => `optional ${c.name} failed`),
+    ...checks.filter((c) => c.narrowed).map((c) => `${c.name} ran ${c.narrowed!.now} test(s), ${c.narrowed!.was} before`),
     ...(tamper.length ? [`${tamper.length} tamper finding(s) to review`] : []),
   ];
   const verdict = verdictOf(checks, pin.state, tamper.length);
@@ -221,6 +224,14 @@ export function toMarkdown(r: Receipt): string {
     L.push(`| ${c.name}${c.mandatory ? "" : " (optional)"} | ${res}${tests} | ${ev} | ${c.at ? c.at.replace("T", " ").slice(0, 16) : ""} | ${c.secs != null ? `${c.secs}s` : ""} |`);
   }
   L.push("");
+  const code = (s: string): string => `\`${s.replace(/`/g, "'")}\``;
+  const counted = r.checks.filter((c) => c.result === "pass" && c.tests);
+  if (counted.length) {
+    L.push("Tests run:");
+    for (const c of counted) L.push(`- ${c.name}: ${c.tests!.total - c.tests!.skipped} test(s), ${code(c.command)}`);
+    for (const c of counted.filter((x) => x.narrowed)) L.push(`**Fewer tests ran in ${c.name}: ${c.narrowed!.now}, ${c.narrowed!.was} before** (then with ${code(c.narrowed!.wasCommand)}). Check the run was not narrowed.`);
+    L.push("");
+  }
   const run = r.checks.filter((c) => c.command);
   if (run.length) {
     L.push("<details><summary>Commands and output digests</summary>");

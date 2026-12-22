@@ -6,15 +6,15 @@ import {
   buildReceipt,
   inToto,
   toMarkdown
-} from "./chunk-C6HPIFOD.js";
+} from "./chunk-667D4WOU.js";
 import {
   check,
   parseArgs
-} from "./chunk-HSOEQ7VT.js";
+} from "./chunk-5LPNBMBC.js";
 import {
   blocks,
   guardSettings
-} from "./chunk-PDKKUFM6.js";
+} from "./chunk-Q5SN6WXK.js";
 
 // src/ci.ts
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -49,11 +49,13 @@ async function ciCommand(root, args, env = process.env) {
   let base;
   let out;
   let workflow;
+  let strict = false;
   const rest = [];
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--base") base = args[++i];
     else if (args[i] === "--out") out = args[++i];
     else if (args[i] === "--workflow") workflow = args[++i];
+    else if (args[i] === "--strict") strict = true;
     else rest.push(args[i]);
   }
   if (!base) base = defaultBase(env);
@@ -94,7 +96,7 @@ async function ciCommand(root, args, env = process.env) {
   writeFileSync(file("json"), JSON.stringify(r, null, 2) + "\n");
   writeFileSync(file("intoto.json"), JSON.stringify(inToto(r), null, 2) + "\n");
   writeFileSync(file("md"), md);
-  const block = blocks(guardSettings(root, base && mergeBase(root, base) || "HEAD"));
+  const block = strict || blocks(guardSettings(root, base && mergeBase(root, base) || "HEAD"));
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, md + "\n");
   if (env.GITHUB_ACTIONS === "true") for (const line of annotations(r, failedChecks, block)) console.log(line);
   if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `verdict=${r.verdict}
@@ -102,7 +104,9 @@ receipt=${file("json")}
 receipt-dir=${dir}
 `);
   console.log(`RECEIPT: ${VERDICT[r.verdict]} (tree ${r.code.tree.slice(0, 12)}), written to ${dir}`);
-  return !checksOk || block && r.tamper.length > 0 ? 1 : 0;
+  const refused = strict ? [...r.tamper.length ? [`${r.tamper.length} tamper finding(s)`] : [], ...r.verdict === "not-verified" ? r.reasons : []] : [];
+  if (refused.length) console.log(`STRICT: failed on ${refused.join("; ")}`);
+  return !checksOk || block && r.tamper.length > 0 || refused.length ? 1 : 0;
 }
 
 export {

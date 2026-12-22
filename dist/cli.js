@@ -8,23 +8,24 @@ import {
 } from "./chunks/chunk-6C77LXM6.js";
 import {
   setupCommand
-} from "./chunks/chunk-OYIO4BFT.js";
+} from "./chunks/chunk-3MBZTOIL.js";
+import {
+  serve
+} from "./chunks/chunk-JBZ4LG3P.js";
+import "./chunks/chunk-UXLUSMDI.js";
 import {
   init
 } from "./chunks/chunk-W3YJVX4Y.js";
 import {
   logCommand
-} from "./chunks/chunk-CBLGI4OB.js";
-import {
-  serve
-} from "./chunks/chunk-LBT4E57Z.js";
-import "./chunks/chunk-UXLUSMDI.js";
+} from "./chunks/chunk-2ZMNWH4D.js";
 import {
   digestCommand
-} from "./chunks/chunk-DSDATQGR.js";
+} from "./chunks/chunk-E2U44XL6.js";
+import "./chunks/chunk-BUGVS5J4.js";
 import {
   doctorCommand
-} from "./chunks/chunk-4QUISDL7.js";
+} from "./chunks/chunk-KM3J6UN7.js";
 import {
   defaultSettingsPath,
   hooksInstalled,
@@ -33,20 +34,20 @@ import {
   stop,
   turnStart,
   uninstallHooks
-} from "./chunks/chunk-PWJH5ZXC.js";
+} from "./chunks/chunk-EDU6EAP4.js";
 import "./chunks/chunk-EZ3VLLV2.js";
 import "./chunks/chunk-5K6DE5OA.js";
 import {
   blockedCommand
-} from "./chunks/chunk-YIM2BLSR.js";
+} from "./chunks/chunk-SZHGW2I5.js";
 import {
   ciCommand
-} from "./chunks/chunk-KHJ3XPMF.js";
+} from "./chunks/chunk-6OI3IAK7.js";
 import {
   importCommand,
   receiptCommand,
   verifyReceiptCommand
-} from "./chunks/chunk-C6HPIFOD.js";
+} from "./chunks/chunk-667D4WOU.js";
 import {
   detectCommand,
   policyCommand,
@@ -54,8 +55,8 @@ import {
   statusCommand,
   validateCommand,
   workflowsCommand
-} from "./chunks/chunk-O6S76GKC.js";
-import "./chunks/chunk-X2BXD6NL.js";
+} from "./chunks/chunk-FFUAFUEL.js";
+import "./chunks/chunk-2AOYLMYS.js";
 import {
   guardCommand,
   repoRoot,
@@ -63,32 +64,34 @@ import {
   reviewScope,
   runGates,
   why
-} from "./chunks/chunk-HSOEQ7VT.js";
-import "./chunks/chunk-KWQHRSNB.js";
+} from "./chunks/chunk-5LPNBMBC.js";
 import "./chunks/chunk-Z7E7TLLQ.js";
-import "./chunks/chunk-4BUT6ENT.js";
-import "./chunks/chunk-PDKKUFM6.js";
-import "./chunks/chunk-74YDE6IF.js";
+import "./chunks/chunk-CCBYSUWP.js";
+import "./chunks/chunk-2SV4D4QF.js";
+import "./chunks/chunk-Q5SN6WXK.js";
+import "./chunks/chunk-AAXMJUGF.js";
 import {
   flush,
   setTelemetry,
   telemetryStatus
-} from "./chunks/chunk-ACSGEYF7.js";
+} from "./chunks/chunk-NY46DZRI.js";
+import {
+  VERSION,
+  packageRoot
+} from "./chunks/chunk-6ARUXAWQ.js";
 import {
   buildEfficiencyReport,
   buildReport,
   efficiencyReport
 } from "./chunks/chunk-4GY2OQT6.js";
-import {
-  VERSION,
-  packageRoot
-} from "./chunks/chunk-6ARUXAWQ.js";
+import "./chunks/chunk-KWQHRSNB.js";
+import "./chunks/chunk-4BUT6ENT.js";
+import "./chunks/chunk-3GYVVH4W.js";
 import "./chunks/chunk-E5GJQ6YA.js";
 import "./chunks/chunk-YYGYPB7X.js";
 import "./chunks/chunk-TBFFYZ5Y.js";
 import "./chunks/chunk-QPJXBJHR.js";
 import "./chunks/chunk-J3SCEBKD.js";
-import "./chunks/chunk-BUGVS5J4.js";
 import "./chunks/chunk-PLCOQW35.js";
 import "./chunks/chunk-XGF4T6DB.js";
 import "./chunks/chunk-TYI4ZWGC.js";
@@ -108,6 +111,8 @@ Running checks
       --max-lines N    error lines to show (default 40)
       --force          ignore the cache
       --fail-on-flaky  fail the run when a job only passed flakily
+      --baseline       run a failed job on the code from before the change too, however long it takes
+                       (jobs under 60s always are)
   quietloop why <job>                          what the cache key is made of, and whether it will skip
   quietloop status [<run-id>|last] [--brief] [--json]
                                                one run: state, jobs, attempts, failure lines
@@ -149,9 +154,10 @@ Evidence and review
                                                the person, never exits 0 (needs a failing run on this exact code)
   quietloop review-scope [--base <ref>]      write .claude/state/review.diff, say if review is needed
   quietloop review-done                        mark the current code as reviewed
-  quietloop ci [workflow] [--base <ref>] [--out <dir>]
+  quietloop ci [workflow] [--base <ref>] [--out <dir>] [--strict]
                                                in CI: run the checks (default: full), write the receipt files;
-                                               on GitHub Actions also the job summary and annotations
+                                               on GitHub Actions also the job summary and annotations;
+                                               --strict fails on any tamper finding
 
 Agents and local stats
   quietloop hooks [install|uninstall|status] [--settings <file>]

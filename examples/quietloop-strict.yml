@@ -1,0 +1,22 @@
+# Copy to .github/workflows/quietloop.yml. A pull request that deletes or skips a test, or weakens a check, fails.
+# To stop it merging, make "checks" a required status check: Settings > Branches (or Rules) > Require status checks.
+# A pull request can edit this file too, so also require review for changes under .github/ (CODEOWNERS).
+name: quietloop
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # the tamper guard compares with the target branch
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci
+      - uses: litsense-labs/quietloop@v0.22.0
+        with:
+          strict: "true"

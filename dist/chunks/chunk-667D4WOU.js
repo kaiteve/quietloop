@@ -7,7 +7,7 @@ import {
   loadState,
   saveState,
   snapshot
-} from "./chunk-HSOEQ7VT.js";
+} from "./chunk-5LPNBMBC.js";
 import {
   stuckIn
 } from "./chunk-Z7E7TLLQ.js";
@@ -15,11 +15,11 @@ import {
   findBase,
   guardSettings,
   namedBase
-} from "./chunk-PDKKUFM6.js";
+} from "./chunk-Q5SN6WXK.js";
 import {
   pinStatus,
   workflowFingerprint
-} from "./chunk-74YDE6IF.js";
+} from "./chunk-AAXMJUGF.js";
 import {
   VERSION
 } from "./chunk-6ARUXAWQ.js";
@@ -63,7 +63,7 @@ function environment(env = process.env) {
 }
 function receiptJobs(p, workflow) {
   const name = workflow ?? (p.workflows.full ? "full" : "all");
-  if (workflow && !p.workflows[workflow] && !p.jobs[workflow]) throw new Error(`Unknown workflow: ${workflow}. Workflows: ${Object.keys(p.workflows).join(", ") || "(none)"}`);
+  if (workflow && workflow !== "quick" && workflow !== "full" && !p.workflows[workflow] && !p.jobs[workflow]) throw new Error(`Unknown workflow: ${workflow}. Workflows: ${Object.keys(p.workflows).join(", ") || "(none)"}`);
   const listed = p.workflows[name] ? p.workflows[name].steps.flat() : p.jobs[name] ? [name] : Object.keys(p.jobs);
   const all = /* @__PURE__ */ new Set();
   const add = (n) => {
@@ -78,7 +78,7 @@ function verdictOf(checks, pin, tamperCount) {
   const required = checks.filter((c) => c.mandatory);
   const allPass = required.length > 0 && required.every((c) => c.result === "pass");
   const claimed = required.filter((c) => c.result === "pass" && c.evidence === "claimed");
-  return !allPass || pin === "mismatch" ? "not-verified" : tamperCount ? "verified-with-findings" : claimed.length ? "verified-with-claims" : "verified";
+  return !allPass || pin === "mismatch" ? "not-verified" : tamperCount || checks.some((c) => c.narrowed) ? "verified-with-findings" : claimed.length ? "verified-with-claims" : "verified";
 }
 function buildReceipt(root, { base: ref, workflow } = {}) {
   const project = loadProject(root);
@@ -109,7 +109,8 @@ function buildReceipt(root, { base: ref, workflow } = {}) {
         flaky: known ? Boolean(proof.flaky) : false,
         exit: known && proof.exit !== void 0 ? proof.exit : null,
         output: known && proof.output ? proof.output : null,
-        tests: known && proof.tests ? proof.tests : null
+        tests: known && proof.tests ? proof.tests : null,
+        ...known && proof.narrowed ? { narrowed: proof.narrowed } : {}
       };
     }
     if (state.failed?.[name] === key) return { ...base2, result: "fail", evidence: "observed" };
@@ -134,6 +135,7 @@ function buildReceipt(root, { base: ref, workflow } = {}) {
     ...required.filter((c) => c.result !== "pass").map((c) => `${c.name} ${c.result === "fail" ? `failed${repeated(c.name)}${blockedNote(c.name)}` : "not run on this code"}`),
     ...claimed.map((c) => `${c.name} passed by claim (${c.claim.source}), not run by quietloop`),
     ...checks.filter((c) => !c.mandatory && c.result === "fail").map((c) => `optional ${c.name} failed`),
+    ...checks.filter((c) => c.narrowed).map((c) => `${c.name} ran ${c.narrowed.now} test(s), ${c.narrowed.was} before`),
     ...tamper.length ? [`${tamper.length} tamper finding(s) to review`] : []
   ];
   const verdict = verdictOf(checks, pin.state, tamper.length);
@@ -188,6 +190,14 @@ function toMarkdown(r) {
     L.push(`| ${c.name}${c.mandatory ? "" : " (optional)"} | ${res}${tests} | ${ev} | ${c.at ? c.at.replace("T", " ").slice(0, 16) : ""} | ${c.secs != null ? `${c.secs}s` : ""} |`);
   }
   L.push("");
+  const code = (s) => `\`${s.replace(/`/g, "'")}\``;
+  const counted = r.checks.filter((c) => c.result === "pass" && c.tests);
+  if (counted.length) {
+    L.push("Tests run:");
+    for (const c of counted) L.push(`- ${c.name}: ${c.tests.total - c.tests.skipped} test(s), ${code(c.command)}`);
+    for (const c of counted.filter((x) => x.narrowed)) L.push(`**Fewer tests ran in ${c.name}: ${c.narrowed.now}, ${c.narrowed.was} before** (then with ${code(c.narrowed.wasCommand)}). Check the run was not narrowed.`);
+    L.push("");
+  }
   const run = r.checks.filter((c) => c.command);
   if (run.length) {
     L.push("<details><summary>Commands and output digests</summary>");

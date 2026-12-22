@@ -128,7 +128,9 @@ AI coding agents verify their work by running the same checks a developer would.
 - **Input-aware cache.** Each job is keyed on the files it reads, its command, the tool and runtime versions, declared environment files and variables, the operating system and architecture, the toolchain version (dotnet, python, go, ...) and the project's lockfiles and project files, so a dependency or toolchain change never reuses an old pass.
 - **Failures only, and less of them.** Error lines are extracted per tool (TypeScript, ESLint, Vitest, pytest, ruff, mypy, `dotnet`), grouped by file, with repeats counted and stack noise removed. Full logs stay on disk, and `quietloop log` or the MCP tool `get_job_log` returns a bounded slice of one on request.
 - **Savings view.** `quietloop savings` leads with the check time the cache saved, then shows, per process and per project, what an agent would have used without quietloop, what it received, and the tokens saved, with a "How:" line under each headline number; output beyond 30,000 characters per command is not counted, because an agent is never shown more; `--html` writes one self-contained page. `quietloop report --efficiency` compares periods. Local only; token figures are estimates, not provider billing.
-- **Flaky detection.** A job that passes on inputs it just failed on or only on a retry is flagged FLAKY and not cached, so agents don't "fix" code that works and a flaky pass is never skipped later. `--fail-on-flaky` fails the run instead.
+- **Flaky detection.** A job that passes on inputs it just failed on or only on a retry is flagged FLAKY and not cached, so agents don't "fix" code that works and a flaky pass is never skipped later. `--fail-on-flaky` fails the run instead. A flaky test file that was changed on the branch always fails the run.
+- **Old breakage labelled.** A failed check under 60 seconds is also run on the code from before the change, and failures found there too are marked as failing before this change (`--baseline` for slower checks).
+- **Narrowed runs shown.** A full run with fewer than 80% of the earlier test count is flagged in the output and on the receipt.
 
 **Honest evidence**
 - **Tamper guard** for deleted or skipped tests (JavaScript, Python, Go, Java and .NET), removed or weakened assertions, changed expected values, new suppressions and weakened settings.
@@ -385,7 +387,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - uses: litsense-labs/quietloop@v0.13.3
+      - uses: litsense-labs/quietloop@v0.22.0
         with:
           attest: true
           policy: ${{ vars.QUIETLOOP_POLICY }}   # optional
@@ -405,6 +407,7 @@ The action runs the `full` workflow, checks the pull request for tampering again
 | `working-directory` | `.` | Folder inside the repository to run in. |
 | `artifact-name` | `quietloop-receipt` | Name of the uploaded artifact; make it unique in a matrix. |
 | `policy` | — | Expected check-policy fingerprint. Keep it in a protected repository variable. |
+| `strict` | `false` | Fail on any tamper finding or an unverified receipt, whatever the config says. |
 | `attest` | `false` | Sign the receipt. Needs the `id-token` and `attestations` write permissions. |
 
 | Output | Description |
@@ -412,7 +415,7 @@ The action runs the `full` workflow, checks the pull request for tampering again
 | `verdict` | `verified`, `verified-with-claims`, `verified-with-findings` or `not-verified` |
 | `receipt` | Path to `quietloop-receipt.json` |
 
-The job fails when a check fails, when the configuration does not match the pinned policy, or when there are findings and the guard blocks. To require it before merging, add the job as a required status check in your branch protection rules, and do not add path filters to that workflow (a skipped required workflow leaves the check pending). Artifact attestations are available for public repositories; private repositories may require GitHub Enterprise Cloud.
+The job fails when a check fails, when the configuration does not match the pinned policy, or when there are findings and the guard blocks. With `strict: "true"` a pull request that deletes a test fails; [examples/quietloop-strict.yml](examples/quietloop-strict.yml) is ready to copy. To require it before merging, add the job as a required status check in your branch protection rules, and do not add path filters to that workflow (a skipped required workflow leaves the check pending). Artifact attestations are available for public repositories; private repositories may require GitHub Enterprise Cloud.
 
 ### Other CI systems
 
@@ -470,7 +473,7 @@ CI log text is untrusted input (it can contain anything a job printed), so treat
 | `quietloop verify-receipt <file>` | Check that a receipt was made for the current code |
 | `quietloop import <job> --junit <file> [--note <text>]` | Record a result run elsewhere, as a claim |
 | `quietloop review-scope [--base <ref>]` · `quietloop review-done` | Prepare a review diff and say whether a review is needed · mark the code as reviewed |
-| `quietloop ci [<workflow>] [--base <ref>] [--out <dir>]` | Run in CI and write the receipt files |
+| `quietloop ci [<workflow>] [--base <ref>] [--out <dir>] [--strict]` | Run in CI and write the receipt files |
 | `quietloop hooks install\|uninstall\|status` | Manage the Claude Code hooks |
 | `quietloop setup [--yes] [--dry-run] [--no-run]` | Init, agent rules and hooks in one step, then the first pass |
 | `quietloop doctor [--json]` | Check node, git, the config and the hooks; each problem prints its fix |
