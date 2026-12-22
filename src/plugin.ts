@@ -7,7 +7,7 @@ import { packageRoot, VERSION } from "./meta.js";
 import { home } from "./stats.js";
 
 const EVENTS: Record<string, string> = { "turn-start": "UserPromptSubmit", stop: "Stop", "pre-command": "PreToolUse" };
-const real = (p: string): string => { try { return realpathSync(p); } catch { return path.resolve(p); } };
+const real = (p: string): string => { try { return realpathSync.native(p); } catch { return path.resolve(p); } };
 
 /** Did Claude Code start this process from the plugin (and not from a hook in a settings file)? */
 export const runsAsPlugin = (): boolean => !!process.env.CLAUDE_PLUGIN_ROOT && real(process.env.CLAUDE_PLUGIN_ROOT) === real(packageRoot());
@@ -20,12 +20,17 @@ function packageOf(bin: string): string | null {
   } catch { return null; }
 }
 
-/** Inside by its written path, by its folder's real path, or by its own real path: a link in the repo counts too. */
-const isInside = (file: string, dir: string): boolean =>
-  [path.resolve(file), path.join(real(path.dirname(file)), path.basename(file)), real(file)].some((f) => [path.resolve(dir), real(dir)].some((d) => {
-    const rel = path.relative(d, f);
-    return rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
-  }));
+/** Is a folder on the way to this file, as written or with links followed, the given one? Folders are compared, not
+ *  their names: one folder can have several (a link in the repo, /var on macOS, short names on Windows). */
+const isInside = (file: string, dir: string): boolean => {
+  const target = real(dir);
+  return [path.resolve(file), real(file)].some((f) => {
+    for (let p = f; ; p = path.dirname(p)) {
+      if (real(p) === target) return true;
+      if (path.dirname(p) === p) return false;
+    }
+  });
+};
 
 /** True when a working quietloop hook in the user's settings already handles this event. Settings inside the repo don't
  *  count, also when CLAUDE_CONFIG_DIR points there: an agent can edit those, and could silence the plugin that way.

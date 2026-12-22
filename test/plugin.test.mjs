@@ -129,6 +129,16 @@ test("a link in the repo to settings elsewhere does not silence the plugin", usi
   assert.equal(w.ran(), 1);
 }));
 
+test("the repo is recognised under another name of its folder", using((w) => {
+  // As with /var and /private/var on macOS, or a short name on Windows.
+  w.cli("hooks", "install");
+  symlinkSync(w.claude, path.join(w.repo, "linked"), "junction");
+  symlinkSync(w.dir, path.join(w.dir, "alias"), "junction");
+  const CLAUDE_CONFIG_DIR = path.join(w.dir, "alias", "repo", "linked");
+  w.hook("turn-start", "s1", { CLAUDE_CONFIG_DIR }); w.edit(); w.hook("stop", "s1", { CLAUDE_CONFIG_DIR });
+  assert.equal(w.ran(), 1);
+}));
+
 test("the plugin does not step aside for a quietloop that lies in the repo", using((w) => {
   const copy = path.join(w.repo, "tools", "quietloop");
   mkdirSync(path.join(copy, "bin"), { recursive: true });

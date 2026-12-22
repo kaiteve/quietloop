@@ -22,7 +22,7 @@ import path from "node:path";
 var EVENTS = { "turn-start": "UserPromptSubmit", stop: "Stop", "pre-command": "PreToolUse" };
 var real = (p) => {
   try {
-    return realpathSync(p);
+    return realpathSync.native(p);
   } catch {
     return path.resolve(p);
   }
@@ -36,10 +36,15 @@ function packageOf(bin) {
     return null;
   }
 }
-var isInside = (file, dir) => [path.resolve(file), path.join(real(path.dirname(file)), path.basename(file)), real(file)].some((f) => [path.resolve(dir), real(dir)].some((d) => {
-  const rel = path.relative(d, f);
-  return rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
-}));
+var isInside = (file, dir) => {
+  const target = real(dir);
+  return [path.resolve(file), real(file)].some((f) => {
+    for (let p = f; ; p = path.dirname(p)) {
+      if (real(p) === target) return true;
+      if (path.dirname(p) === p) return false;
+    }
+  });
+};
 function stepsAside(sub, cwd) {
   if (!runsAsPlugin()) return false;
   try {

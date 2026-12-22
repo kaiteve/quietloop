@@ -7,7 +7,7 @@ import {
 } from "./chunk-FIHYJUNN.js";
 import {
   hooksCheck
-} from "./chunk-LASQ4OHR.js";
+} from "./chunk-CVXZBXQK.js";
 import {
   defaultSettingsPath,
   installHooks,
