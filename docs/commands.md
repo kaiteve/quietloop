@@ -10,7 +10,7 @@ Runs the named workflows or jobs (default `quick`). A job that already passed on
 
 | Option | Meaning |
 |---|---|
-| `--changed` | Only what the changed files touch: adapters with `changed`, and `run`/`shell` jobs with a `changed` command. Other jobs run in full; a job whose inputs didn't change is skipped. |
+| `--changed` | Only what the changed files touch: adapters with `changed`, and `run`/`shell` jobs with a `changed` command. Other jobs run in full; a job whose inputs didn't change is skipped. "Changed" means since the job's last full pass, or since the branch left main, committed or not. A deleted or renamed file runs the whole job. |
 | `--force` | Ignore the cache. |
 | `--fail-on-flaky` | Fail the run when a mandatory job passed only after failing on the same code, or only on a retry. A changed test file that was flaky fails the run without this option. |
 | `--baseline` | Run a failed job on the code from before the change even if it took over 60s, to label failures that were already there. |

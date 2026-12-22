@@ -96,6 +96,16 @@ test("a failed run without a failed job is still a failure", async () => {
   assert.match(f.notes.join(" "), /without any failed job/);
 });
 
+test("cancelled jobs in a failed run are named, not blamed on the workflow file", async () => {
+  const views = { 7: view(7, "s", "failure", [jobOf(71, "cancelled", "mac 24"), jobOf(72, "success")]) };
+  const f = await fetchRun(fake({ views }).gh, { run: "7" }, here);
+  assert.equal(f.verdict, "failed");
+  assert.match(f.notes.join(" "), /1 job\(s\) cancelled.*timeout.*mac 24/);
+  assert.doesNotMatch(f.notes.join(" "), /workflow file/);
+  const mixed = { 8: view(8, "s", "failure", [jobOf(81, "failure"), jobOf(82, "cancelled", "mac 26")]) };
+  assert.match((await fetchRun(fake({ views: mixed, logs: { 81: LOG } }).gh, { run: "8" }, here)).notes.join(" "), /cancelled.*mac 26/);
+});
+
 test("--pr reads the runs of the pull request's head commit", async () => {
   const { gh, calls } = fake({ pr: "ccccccc3", list: [listed(9, "ccccccc3", "success")] });
   assert.equal((await fetchRun(gh, { pr: 12 }, here)).verdict, "passed");

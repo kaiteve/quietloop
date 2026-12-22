@@ -1,6 +1,6 @@
 {
   "name": "quietloop",
-  "version": "0.14.0",
+  "version": "0.23.0",
   "description": "Test and check runner for AI coding agents, any language: skips work that already passed, shows only failures, catches deleted or weakened tests, and records proof of what ran.",
   "keywords": [
     "ai",

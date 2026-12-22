@@ -354,13 +354,29 @@ export function jobKey(root: string, project: Project, job: Job, snap: Snapshot)
   return { key: keyOf(keyParts(root, project, job, snap, d.command, d.tool)), command: d.command, tool: d.tool };
 }
 
-/** Changed files vs HEAD plus new files, as repo-relative paths that still exist. */
+export interface Changes { files: string[]; /** Deleted, or the old name of a renamed file. */ gone: string[] }
+
+/** What differs between a commit or tree and the snapshot (untracked files included); null when `from` can't be read. */
 // -z: raw names, NUL-separated (without it git C-quotes non-ASCII names, which then never matched a file).
-export function changedFiles(root: string): string[] {
-  const tracked = git(["diff", "--name-only", "-z", "HEAD"], { cwd: root, allowFail: true }).split("\0").filter(Boolean);
-  const untracked = git(["ls-files", "-z", "--others", "--exclude-standard"], { cwd: root }).split("\0").filter(Boolean);
-  return [...new Set([...tracked, ...untracked])].filter((f) => existsSync(path.join(root, f)));
+function changesSince(root: string, from: string, snap: Snapshot): Changes | null {
+  const r = spawnSync("git", ["diff", "--name-only", "--no-renames", "-z", from, snap.tree, "--"], { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  if (r.status !== 0) return null;
+  const names = r.stdout.split("\0").filter(Boolean);
+  return { files: names.filter((f) => snap.files.has(f)), gone: names.filter((f) => !snap.files.has(f)) };
 }
+
+/** Everything the branch changed, committed or not, and what changed since `start` (the finish hook's turn start). */
+function branchChanges(root: string, snap: Snapshot, start: string | undefined): Changes & { uncommittedOnly: boolean } {
+  const base = findBase(root);
+  const found = [...new Set([base.commit, start ?? base.commit])].map((c) => changesSince(root, c, snap));
+  // No commit to compare with yet: every file is new.
+  if (found.every((c) => !c)) return { files: [...snap.files.keys()], gone: [], uncommittedOnly: false };
+  const all = (k: keyof Changes): string[] => [...new Set(found.flatMap((c) => c?.[k] ?? []))];
+  return { files: all("files"), gone: all("gone"), uncommittedOnly: base.commit === "HEAD" && (start ?? "HEAD") === "HEAD" };
+}
+
+/** The most characters of file names put in one command: cmd.exe takes 8,191 in all, a Windows process 32,767. */
+const MAX_NAMES = { shell: process.platform === "win32" ? 7_000 : 100_000, argv: process.platform === "win32" ? 28_000 : 100_000 };
 
 /**
  * Quote a file name for the shell that runs gate commands (`shell: true`: /bin/sh, or cmd.exe on Windows),
@@ -374,7 +390,7 @@ export function quoteFileFor(f: string, platform: NodeJS.Platform = process.plat
   return `'${f.replace(/'/g, "'\\''")}'`;
 }
 
-export interface CheckOptions { force: boolean; changed: boolean; json: boolean; maxLines: number; targets: string[]; /** A mandatory job that only passed flakily fails the run. */ failOnFlaky?: boolean; /** Run a failed check on the base commit however long it took. */ baseline?: boolean; signal?: AbortSignal; /** What the tamper guard compares with; default findBase(). */ guardBase?: string }
+export interface CheckOptions { force: boolean; changed: boolean; json: boolean; maxLines: number; targets: string[]; /** A mandatory job that only passed flakily fails the run. */ failOnFlaky?: boolean; /** Run a failed check on the base commit however long it took. */ baseline?: boolean; signal?: AbortSignal; /** What the tamper guard compares with; default findBase(). */ guardBase?: string; /** How to name guardBase in output. */ guardBaseName?: string }
 
 export function parseArgs(args: string[], fallback = "quick"): CheckOptions {
   const opts: CheckOptions = { force: false, changed: false, json: false, maxLines: DEFAULT_MAX_LINES, targets: [] };
@@ -417,42 +433,56 @@ interface JobPlan {
   key?: string;
   fullKey: string;
   noChanges?: boolean;
-  unsafeNames?: number;
+  /** Only uncommitted changes could be looked at, so earlier commits may hold changes nothing has checked. */
+  uncommittedOnly?: boolean;
+  /** Why a --changed run runs the whole job after all. */
+  whole?: string;
+  /** The job's setup besides files, for state.fullPass. */
+  setup: string;
   files?: number;
   run: { shell: string } | { argv: string[] } | { adapter: Adapter<Record<string, unknown>>; options: Record<string, unknown>; files?: string[] };
   command: string;
   tool: string | null;
 }
 
-function planJob(root: string, project: Project, job: Job, snap: Snapshot, changed: string[] | null): JobPlan {
+function planJob(root: string, project: Project, job: Job, snap: Snapshot, changed: (() => ReturnType<typeof branchChanges>) | null, state: State): JobPlan {
   const name = job.name;
   const full = describeJob(root, job);
   const fullParts = keyParts(root, project, job, snap, full.command, full.tool);
   const fullKey = keyOf(fullParts);
+  const setup = keyOf({ ...fullParts, inputs: undefined });
   const e = job.exec;
   const fullRun: JobPlan["run"] = e.kind === "shell" ? { shell: e.command } : e.kind === "argv" ? { argv: e.argv } : { adapter: full.adapter!, options: full.options! };
-  const asFull: JobPlan = { job, slot: name, key: fullKey, fullKey, run: fullRun, command: full.command, tool: full.tool };
+  const asFull: JobPlan = { job, slot: name, key: fullKey, fullKey, setup, run: fullRun, command: full.command, tool: full.tool };
   if (!changed || !job.changed) return asFull;
   const c = job.changed;
   const match = matcher(c.match ?? full.adapter?.defaultMatch ?? job.inputs);
-  const files = changed.filter(match);
-  if (!files.length) return { ...asFull, slot: `${name}@changed`, key: undefined, noChanges: true };
+  // The code it last passed on in full says exactly what is unchecked; without that, all the branch changed is.
+  const last = state.fullPass?.[name];
+  const since = last?.setup === setup ? changesSince(root, last.tree, snap) : null;
+  const all: Changes & { uncommittedOnly?: boolean } = since ?? changed();
+  const files = all.files.filter(match);
+  const gone = all.gone.filter(match).length;
+  // A file that is gone can't be passed to a command, and what used it may be broken now.
+  if (gone) return { ...asFull, whole: `${gone} file(s) deleted or renamed: ran the full job` };
+  if (!files.length) return { ...asFull, slot: `${name}@changed`, key: undefined, noChanges: true, uncommittedOnly: all.uncommittedOnly };
+  if (files.reduce((n, f) => n + f.length + 3, 0) > MAX_NAMES[c.kind === "shell" ? "shell" : "argv"]) return { ...asFull, whole: "too many changed files for one command: ran the full job" };
   const changedKey = (command: string) => keyOf({ ...fullParts, command, mode: "changed" });
   if (c.kind === "shell") {
     const quoted = files.map((f) => quoteFileFor(f));
     const unsafe = quoted.filter((q) => q === null).length;
     // Never put a name the shell could read as code into the command: check everything instead.
-    if (unsafe) return { ...asFull, unsafeNames: unsafe };
+    if (unsafe) return { ...asFull, whole: `${unsafe} changed file name(s) can't be passed to the shell safely: ran the full gate` };
     const cmd = c.command.replace("{files}", quoted.join(" "));
-    return { job, slot: `${name}@changed`, key: changedKey(cmd), fullKey, run: { shell: cmd }, files: files.length, command: cmd, tool: full.tool };
+    return { job, slot: `${name}@changed`, key: changedKey(cmd), fullKey, setup, run: { shell: cmd }, files: files.length, command: cmd, tool: full.tool };
   }
   if (c.kind === "argv") {
     // No shell: each file is one argument. "./" keeps a name like "-x" from passing as an option.
     const argv = c.argv.flatMap((a) => (a === "{files}" ? files.map((f) => `./${f}`) : [a]));
-    return { job, slot: `${name}@changed`, key: changedKey(JSON.stringify(argv)), fullKey, run: { argv }, files: files.length, command: JSON.stringify(argv), tool: full.tool };
+    return { job, slot: `${name}@changed`, key: changedKey(JSON.stringify(argv)), fullKey, setup, run: { argv }, files: files.length, command: JSON.stringify(argv), tool: full.tool };
   }
   const d = describeJob(root, job, true);
-  return { job, slot: `${name}@changed`, key: changedKey(`${d.command} ${JSON.stringify(files)}`), fullKey, run: { adapter: full.adapter!, options: full.options!, files }, files: files.length, command: d.command, tool: full.tool };
+  return { job, slot: `${name}@changed`, key: changedKey(`${d.command} ${JSON.stringify(files)}`), fullKey, setup, run: { adapter: full.adapter!, options: full.options!, files }, files: files.length, command: d.command, tool: full.tool };
 }
 
 interface ExecOutcome { result: ProcessResult | null; parsed: Parsed | null; ok: boolean; error?: string }
@@ -608,7 +638,7 @@ async function failingBefore(root: string, job: Job, base: string, found: Failur
     const e = job.exec;
     const run: JobPlan["run"] = e.kind === "shell" ? { shell: e.command } : e.kind === "argv" ? { argv: e.argv } : { adapter: d.adapter!, options: d.options! };
     const limit = { ...job, timeoutMs: Math.min(job.timeoutMs, Math.max(60_000, secs * 3000)) };
-    const x = await execJob(dir, { job: limit, slot: job.name, fullKey: "", run, command: d.command, tool: d.tool }, signal, `${job.name}-before`);
+    const x = await execJob(dir, { job: limit, slot: job.name, fullKey: "", setup: "", run, command: d.command, tool: d.tool }, signal, `${job.name}-before`);
     if (x.ok) return [`passes without this change (run on ${commit})`];
     if (!x.result || x.result.timedOut || x.result.cancelled) return [];
     // Paths in the output name the temporary folder; as the real repo they compare equal.
@@ -654,12 +684,15 @@ async function runChecks(
     return { ok: false, json, snap };
   }
 
-  const changed = opts.changed ? changedFiles(root) : null;
+  let branch: ReturnType<typeof branchChanges> | undefined;
+  const changed = opts.changed ? () => (branch ??= branchChanges(root, snap, opts.guardBase)) : null;
   const pad = Math.max(...names.map((n) => n.length));
   const tot = { pass: 0, fail: 0, skip: 0, secsRun: 0, secsSaved: 0, rawChars: 0, rawBytes: 0 };
   const results: GateResult[] = [];
   let gateShown = 0;
-  const plans = new Map<string, JobPlan>(names.map((n) => [n, planJob(root, project, project.jobs[n], snap, changed)]));
+  const plans = new Map<string, JobPlan>(names.map((n) => [n, planJob(root, project, project.jobs[n], snap, changed, state)]));
+  const unseen = [...plans.values()].filter((p) => p.uncommittedOnly && state.passed[p.job.name] !== p.fullKey).map((p) => p.job.name);
+  if (unseen.length) say(`NOTE: ${unseen.join(", ")}: no full pass and no main branch to compare with, so only uncommitted changes were looked at. Run quietloop full once.`);
 
   type Extra = Partial<GateResult> & { logChars?: number; savedSecs?: number; savedChars?: number; shownChars?: number };
   const finishGate = (name: string, outcome: GateResult["outcome"], extra: Extra = {}) => {
@@ -675,7 +708,8 @@ async function runChecks(
   let found: { since: GuardBase; settings: GuardConfig[] } | undefined;
   const change = () => {
     if (!found) {
-      const since = (opts.guardBase && namedBase(root, opts.guardBase)) || findBase(root);
+      const given = opts.guardBase && namedBase(root, opts.guardBase);
+      const since = given ? { ...given, ref: opts.guardBaseName ?? given.ref } : findBase(root);
       found = { since, settings: guardSettings(root, since.commit) };
     }
     return found;
@@ -694,6 +728,7 @@ async function runChecks(
     const cachedFull = !opts.force && state.passed[name] === plan.fullKey;
     const cachedSlot = !opts.force && plan.key !== undefined && state.passed[plan.slot] === plan.key;
     if (attempt === 1 && (cachedFull || cachedSlot || plan.noChanges)) {
+      if (cachedFull) (state.fullPass ??= {})[name] = { tree: snap.tree, setup: plan.setup };
       const why = cachedFull || cachedSlot ? "passed on this exact code" : "no related changes";
       const line = `  ${name.padEnd(pad)}  SKIP (${why})`;
       say(line);
@@ -715,7 +750,7 @@ async function runChecks(
     tot.rawBytes += r?.output.bytes ?? logChars;
     if (!plan.slot.includes("@") && r) state.last[name] = { secs, logChars };
     const scope = plan.files ? ` on ${plan.files} changed file(s)`
-      : plan.unsafeNames ? ` (${plan.unsafeNames} changed file name(s) can't be passed to the shell safely: ran the full gate)` : "";
+      : plan.whole ? ` (${plan.whole})` : "";
     const tests = x.parsed?.tests;
     const testsNote = tests ? `, ${tests.passed} of ${tests.total} test(s) passed` : "";
     if (r?.cancelled) {
@@ -743,10 +778,13 @@ async function runChecks(
       }
       // A flaky pass is not cached: only a clean pass may be skipped next time.
       if (flaky) delete state.passed[plan.slot];
-      else state.passed[plan.slot] = plan.key;
+      else {
+        state.passed[plan.slot] = plan.key;
+        if (!plan.slot.includes("@")) (state.fullPass ??= {})[name] = { tree: snap.tree, setup: plan.setup };
+      }
       if (flaky && !job.optional) flakyJobs.push(name);
       // Evidence for `quietloop receipt`: when this full check last passed on these exact inputs.
-      const narrowed = tests && !plan.slot.includes("@") ? compareCounts(root, state, name, tests, plan.command, findBase(root).commit) : undefined;
+      const narrowed = tests && !plan.slot.includes("@") ? compareCounts(root, state, name, tests, plan.command, findBase(root).commit, snap.tree) : undefined;
       if (!plan.slot.includes("@")) (state.proof ??= {})[name] = { key: plan.key, at: new Date().toISOString(), secs, flaky: flaky || undefined, cmd: plan.command, exit: r!.code, output: r!.output, tests, tool: plan.tool, narrowed };
       delete state.failed[plan.slot];
       delete state.failedIn?.[plan.slot];

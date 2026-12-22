@@ -76,3 +76,36 @@ test("main moving on does not accept a narrowed run on a branch", using(FILES, (
   ql(dir, "full");
   assert.equal(receipt(dir).verdict, "verified-with-findings");
 }));
+
+test("main moving on does not accept an uncommitted narrowing", using(FILES, (dir) => {
+  ql(dir, "full");
+  write(dir, "count.txt", "3");
+  ql(dir, "full");
+  write(dir, "elsewhere.txt", "x");
+  git(dir, "add", "elsewhere.txt");
+  git(dir, "commit", "-qm", "main moves", "--", "elsewhere.txt");
+  ql(dir, "full");
+  assert.equal(receipt(dir).verdict, "verified-with-findings");
+}));
+
+test("small drops do not add up when only the base moves", using(FILES, (dir) => {
+  ql(dir, "full");
+  write(dir, "count.txt", "17");
+  ql(dir, "full");
+  write(dir, "elsewhere.txt", "x");
+  git(dir, "add", "elsewhere.txt");
+  git(dir, "commit", "-qm", "main moves", "--", "elsewhere.txt");
+  write(dir, "other.txt", "x");
+  ql(dir, "full");
+  write(dir, "count.txt", "14");
+  assert.match(ql(dir, "full").stdout, /NARROWED: test ran 14 test\(s\), 20 before/);
+}));
+
+test("accepting a merged drop does not accept a further uncommitted one", using(FILES, (dir) => {
+  ql(dir, "full");
+  write(dir, "count.txt", "10");
+  ql(dir, "full");
+  commit(dir, "remove tests");
+  write(dir, "count.txt", "2");
+  assert.match(ql(dir, "full").stdout, /NARROWED: test ran 2 test\(s\), 10 before/);
+}));

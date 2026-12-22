@@ -110,7 +110,9 @@ export async function fetchRun(gh: Gh, sel: Selection, local: { branch?: string;
     if (bad.length || FAILED.has(r.conclusion)) {
       failedRuns.push(r);
       wanted.push(...bad.map((j) => ({ id: id(j.databaseId), name: label(j.name) })));
-      if (!bad.length) notes.push(`run ${id(r.databaseId)} failed without any failed job (often an invalid workflow file): ${label(r.url)}`);
+      const stopped = r.jobs.filter((j) => j.conclusion === "cancelled").map((j) => label(j.name));
+      if (stopped.length) notes.push(`${stopped.length} job(s) cancelled before finishing (often a timeout or no free runner): ${stopped.slice(0, 5).join(", ")}${stopped.length > 5 ? `, +${stopped.length - 5} more` : ""}`);
+      else if (!bad.length) notes.push(`run ${id(r.databaseId)} failed without any failed job (often an invalid workflow file): ${label(r.url)}`);
       if (r.status !== "completed") notes.push(`run ${id(r.databaseId)} is still running`);
     } else if (!PASSED.has(r.conclusion)) {
       notes.push(r.status !== "completed" ? `run ${id(r.databaseId)} is still running` : `run ${id(r.databaseId)} was ${label(r.conclusion) || "not finished"}: nothing verified`);

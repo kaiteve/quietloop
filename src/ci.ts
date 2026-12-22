@@ -20,6 +20,8 @@ const mergeBase = (root: string, ref: string): string | null => {
   return r.status === 0 ? r.stdout.trim() : null;
 };
 
+const NOTHING = "quietloop ci --strict has nothing to compare this code with: pass --base <ref>, a branch or commit without this change.";
+
 /** The ref to compare with when --base is not given: the pull request's target branch, or the commit before a push. */
 export function defaultBase(env: NodeJS.ProcessEnv = process.env): string | null {
   if (env.GITHUB_BASE_REF) return `origin/${env.GITHUB_BASE_REF}`;
@@ -63,19 +65,26 @@ export async function ciCommand(root: string, args: string[], env: NodeJS.Proces
   else if (/^0+$/.test(base)) base = null;
   if (strict && !base) {
     const found = findBase(root).commit;
-    if (found === "HEAD") { console.error("quietloop ci --strict has nothing to compare this code with: pass --base <ref>."); return 2; }
+    if (found === "HEAD") { console.error(NOTHING); return 2; }
     base = found;
   }
-  if (base && !mergeBase(root, base)) {
+  // Fixed before any job runs: a job is the code being judged, and could move the branch it is compared with.
+  const start = base ? mergeBase(root, base) : null;
+  if (base && !start) {
     console.error(`Can't compare with ${base}: it is not in this clone. On GitHub Actions use actions/checkout with fetch-depth: 0.`);
     return 2;
   }
+  if (strict && start === mergeBase(root, "HEAD")) { console.error(NOTHING); return 2; }
   let opts: CheckOptions;
   if (workflow) rest.unshift(workflow);
   try { opts = parseArgs(rest, "full"); } catch (e) { console.error((e as Error).message); return 2; }
   if (opts.changed) { console.error("quietloop ci runs whole checks; --changed is for local work."); return 2; }
 
-  opts.guardBase = base ?? "HEAD"; // the run and the receipt judge the same change
+  opts.guardBase = start ?? "HEAD"; // the run and the receipt judge the same change
+  opts.guardBaseName = base ?? "HEAD";
+  // Judged with the guard's defaults too, so the change being judged can't switch the guard off or allow itself;
+  // and before the jobs run, so they can't put back what the change removed.
+  const strictly = strict ? guard(root, [{}], start!) : [];
 
   let checksOk: boolean;
   let failedChecks: string[] = [];
@@ -90,7 +99,7 @@ export async function ciCommand(root: string, args: string[], env: NodeJS.Proces
   if (!base) console.log("No earlier commit to compare with (a new branch?): the tamper guard looked only at uncommitted changes.");
 
   // The receipt is built before any file is written, so its tree is the code that was checked.
-  const r = buildReceipt(root, { base: base ?? "HEAD", workflow: opts.targets.length === 1 ? opts.targets[0] : undefined });
+  const r = buildReceipt(root, { base: start ?? "HEAD", baseName: base ?? "HEAD", workflow: opts.targets.length === 1 ? opts.targets[0] : undefined });
   const dir = path.resolve(root, out ?? (env.RUNNER_TEMP ? path.join(env.RUNNER_TEMP, "quietloop") : path.join(".claude", "state")));
   mkdirSync(dir, { recursive: true });
   const file = (ext: string): string => path.join(dir, `quietloop-receipt.${ext}`);
@@ -99,13 +108,11 @@ export async function ciCommand(root: string, args: string[], env: NodeJS.Proces
   writeFileSync(file("intoto.json"), JSON.stringify(inToto(r), null, 2) + "\n");
   writeFileSync(file("md"), md);
 
-  const block = strict || blocks(guardSettings(root, (base && mergeBase(root, base)) || "HEAD"));
+  const block = strict || blocks(guardSettings(root, start ?? "HEAD"));
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, md + "\n");
   if (env.GITHUB_ACTIONS === "true") for (const line of annotations(r, failedChecks, block)) console.log(line);
   if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `verdict=${r.verdict}\nreceipt=${file("json")}\nreceipt-dir=${dir}\n`);
   console.log(`RECEIPT: ${VERDICT[r.verdict]} (tree ${r.code.tree.slice(0, 12)}), written to ${dir}`);
-  // Judged with the guard's defaults too, so the change being judged can't switch the guard off or allow itself.
-  const strictly = strict ? guard(root, [{}], mergeBase(root, base!)!) : [];
   const findings = new Set([...r.tamper, ...strictly].map((f) => `${f.id}|${f.file}|${f.line}`)).size;
   const refused = strict ? [...(findings ? [`${findings} tamper finding(s)`] : []), ...(r.verdict === "not-verified" ? r.reasons : [])] : [];
   if (refused.length) console.log(`STRICT: failed on ${refused.join("; ")}`);

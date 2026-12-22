@@ -45,3 +45,27 @@ test("strict ci with nothing to compare with fails closed", using(FILES, (dir) =
   assert.equal(r.status, 2);
   assert.match(r.stderr, /--base/);
 }));
+
+test("strict ci refuses a base that is the commit being checked", using(FILES, (dir) => {
+  rmSync(path.join(dir, "test", "a.test.js"));
+  git(dir, "commit", "-qam", "drop test");
+  git(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
+  for (const args of [[], ["--base", "origin/main"]]) {
+    const r = ql(dir, "ci", "--strict", ...args);
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.match(r.stderr, /nothing to compare/);
+  }
+}));
+
+test("a job that moves the base branch or restores the test does not hide the deletion", () => {
+  for (const job of ["git update-ref refs/heads/main HEAD", "git checkout -q main -- test"]) {
+    using({ ...FILES, "quietloop.yml": `version: 1\njobs:\n  test:\n    shell: ${job}\n` }, (dir) => {
+      git(dir, "switch", "-qc", "work");
+      rmSync(path.join(dir, "test", "a.test.js"));
+      git(dir, "commit", "-qam", "drop test");
+      const r = ql(dir, "ci", "--base", "main", "--strict");
+      assert.equal(r.status, 1, `${job}\n${r.stdout}${r.stderr}`);
+      assert.match(r.stdout, /STRICT: .*tamper/);
+    })();
+  }
+});

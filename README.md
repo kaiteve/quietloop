@@ -243,7 +243,7 @@ quietloop full --json          # machine-readable result
 
 | Option | Effect |
 |---|---|
-| `--changed` | Jobs with a `changed` setting run only on the changed files; jobs whose inputs did not change are skipped. |
+| `--changed` | Jobs with a `changed` setting run only on the files changed since their last full pass (or since the branch left main), committed or not; a deleted or renamed file runs the whole job. Jobs whose inputs did not change are skipped. |
 | `--force` | Ignore the cache and run every job. |
 | `--fail-on-flaky` | Fail the run when a mandatory job only passed flakily. Also accepted by `quietloop ci`. |
 | `--json` | Print a single JSON object with each job's outcome, test counts, failure lines and the run id. |
@@ -387,7 +387,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - uses: litsense-labs/quietloop@v0.22.0
+      - uses: litsense-labs/quietloop@v0.23.0
         with:
           attest: true
           policy: ${{ vars.QUIETLOOP_POLICY }}   # optional

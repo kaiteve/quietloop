@@ -109,7 +109,7 @@ export function verdictOf(checks: ReceiptCheck[], pin: "none" | "match" | "misma
 }
 
 /** The receipt as data. Pure apart from reading git, the config, quietloop's saved state and the environment. */
-export function buildReceipt(root: string, { base: ref, workflow }: { base?: string; workflow?: string } = {}): Receipt {
+export function buildReceipt(root: string, { base: ref, baseName, workflow }: { base?: string; baseName?: string; workflow?: string } = {}): Receipt {
   const project = loadProject(root);
   const snap = snapshot(root);
   const state = loadState(root);
@@ -151,7 +151,8 @@ export function buildReceipt(root: string, { base: ref, workflow }: { base?: str
   });
   const found = ref ? namedBase(root, ref) : findBase(root);
   if (!found) throw new Error(`Unknown base: ${ref}`); // must not pass for a clean comparison
-  const { commit: base, label } = found;
+  const base = found.commit;
+  const label = baseName ?? found.label;
   const tamper = guard(root, guardSettings(root, base), base).map(({ id, file, line, detail }) => ({ id, file, line, detail }));
   const pin = pinStatus(root, project);
   const reviewed = Boolean(state.reviewed && state.reviewed.startsWith(snap.tree));

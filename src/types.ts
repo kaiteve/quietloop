@@ -113,8 +113,10 @@ export interface State {
   last: Record<string, { secs: number; logChars: number }>;
   proof?: Record<string, Proof>;
   claims?: Record<string, Claim>;
-  /** Tests run at the last full pass of each job; droppedAt is the base commit a sharp drop was flagged against. */
-  counts?: Record<string, { ran: number; command: string; base: string; droppedAt?: string }>;
+  /** The code (git tree) each job last passed on in full, and its setup besides files: what --changed compares with. */
+  fullPass?: Record<string, { tree: string; setup: string }>;
+  /** Tests each job is expected to run. `low` is a smaller run since then: its count, base commit and code (git tree). */
+  counts?: Record<string, { ran: number; command: string; low?: { ran: number; command: string; base: string; tree: string } }>;
   /** Where each job's last failure was, to tell whether a test that then passes is one changed here. */
   failedIn?: Record<string, { key: string; where: string[] }>;
   reviewed?: string | null;
