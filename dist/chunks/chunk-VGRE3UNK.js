@@ -7,7 +7,7 @@ import {
   loadState,
   saveState,
   snapshot
-} from "./chunk-JYG3QTWM.js";
+} from "./chunk-HIC3GVLZ.js";
 import {
   stuckIn
 } from "./chunk-6UDJYXPI.js";
@@ -18,18 +18,18 @@ import {
   findBase,
   guardSettings,
   namedBase
-} from "./chunk-JMNSHTC5.js";
+} from "./chunk-5TBWEFWP.js";
 import {
   pinStatus,
   workflowFingerprint
-} from "./chunk-CAT4Q752.js";
+} from "./chunk-TEHTJBTK.js";
 import {
   VERSION
 } from "./chunk-UWR2MYCX.js";
 import {
   loadProject,
   sha256
-} from "./chunk-XYOTMGUL.js";
+} from "./chunk-XML63HOA.js";
 import {
   readJUnit
 } from "./chunk-TXCGJIJR.js";
@@ -66,8 +66,8 @@ function environment(env = process.env) {
 }
 function receiptJobs(p, workflow) {
   const name = workflow ?? (p.workflows.full ? "full" : "all");
-  if (workflow && workflow !== "quick" && workflow !== "full" && !p.workflows[workflow] && !p.jobs[workflow]) throw new Error(`Unknown workflow: ${workflow}. Workflows: ${Object.keys(p.workflows).join(", ") || "(none)"}`);
-  const listed = p.workflows[name] ? p.workflows[name].steps.flat() : p.jobs[name] ? [name] : Object.keys(p.jobs);
+  if (workflow && workflow !== "quick" && workflow !== "full" && !p.workflows[workflow] && !p.jobs[workflow] && !p.groups[workflow]) throw new Error(`Unknown workflow: ${workflow}. Workflows: ${Object.keys(p.workflows).join(", ") || "(none)"}`);
+  const listed = p.workflows[name] ? p.workflows[name].steps.flat() : p.groups[name] ?? (p.jobs[name] ? [name] : Object.keys(p.jobs));
   const all = /* @__PURE__ */ new Set();
   const add = (n) => {
     if (all.has(n)) return;
@@ -142,7 +142,7 @@ function buildReceipt(root, { base: ref, baseName, earlier = [], workflow } = {}
     ...required.filter((c) => c.result !== "pass").map((c) => `${c.name} ${c.result === "fail" ? `failed${repeated(c.name)}${blockedNote(c.name)}` : "not run on this code"}`),
     ...claimed.map((c) => `${c.name} passed by claim (${c.claim.source}), not run by quietloop`),
     ...checks.filter((c) => !c.mandatory && c.result === "fail").map((c) => `optional ${c.name} failed`),
-    ...checks.filter((c) => c.narrowed).map((c) => `${c.name} ran ${c.narrowed.now} test(s), ${c.narrowed.was} before`),
+    ...checks.filter((c) => c.narrowed).map((c) => `${c.narrowed.of ?? c.name} ran ${c.narrowed.now} test(s), ${c.narrowed.was} before`),
     ...tamper.length ? [`${tamper.length} tamper finding(s) to review`] : []
   ];
   const verdict = verdictOf(checks, pin.state, tamper.length);
@@ -202,7 +202,7 @@ function toMarkdown(r) {
   if (counted.length) {
     L.push("Tests run:");
     for (const c of counted) L.push(`- ${c.name}: ${c.tests.total - c.tests.skipped} test(s), ${code(c.command)}`);
-    for (const c of counted.filter((x) => x.narrowed)) L.push(`**Fewer tests ran in ${c.name}: ${c.narrowed.now}, ${c.narrowed.was} before** (then with ${code(c.narrowed.wasCommand)}). Check the run was not narrowed.`);
+    for (const c of counted.filter((x) => x.narrowed)) L.push(`**Fewer tests ran in ${c.narrowed.of ?? c.name}: ${c.narrowed.now}, ${c.narrowed.was} before** (then with ${code(c.narrowed.wasCommand)}). Check the run was not narrowed.`);
     L.push("");
   }
   const run = r.checks.filter((c) => c.command);

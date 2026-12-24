@@ -85,6 +85,24 @@ Each job gives **exactly one** of `adapter`, `run` or `shell`.
 | `retries` | 0 to 5 extra attempts after a failure (not after a timeout). A pass after a retry is marked FLAKY. |
 | `optional` | `true`: the job runs and is reported, but its failure doesn't fail the workflow or the receipt. Jobs that need it are still blocked. |
 | `changed` | How the job runs in `--changed` mode. Adapters: `true`, or `{ match: [...] }` to pick which changed files count. `run`/`shell` jobs: `{ run: [..., "{files}"] }` or `{ shell: "... {files}" }`, plus an optional `match`. Without `changed`, the job runs in full. |
+| `shards` | 2 to 20: run the job in that many parts. The command must hold `{shard}` and `{shards}`. See [Splitting a slow suite](#splitting-a-slow-suite). |
+| `parallel` | With `shards`: the most parts running at once. Default 1. |
+
+### Splitting a slow suite
+
+```yaml
+jobs:
+  integration:
+    shell: npm run test:integration -- --shard={shard}/{shards}
+    shards: 3
+    parallel: 2
+```
+
+- Each part is a job of its own (`integration-1`, `integration-2`, `integration-3`) with its own log. A part that passed is skipped next time, also when the run was cut off, so only the rest runs again.
+- `integration` stands for all parts in workflows, `needs`, `quietloop run` and `quietloop why`. It passes only when every part passes.
+- The warning about far fewer tests compares the sum of all parts, so tests may move between parts.
+- Parts run one after the other unless you set `parallel`. Each part running at once needs its own memory, ports and database; a report file needs `{shard}` in its name.
+- Changing the number of parts runs all of them again. In `gates.json`, use the same two fields next to `cmd`.
 
 ### How a program is found (`run` and adapters)
 

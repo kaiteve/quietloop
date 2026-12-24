@@ -8,6 +8,7 @@ import path from "node:path";
 import { z } from "zod";
 import { parseDocument } from "yaml";
 import { adapterProblems, getAdapter } from "./adapters/registry.js";
+import { splitJobs } from "./shards.js";
 import type { ChangedSpec, Exec, GuardConfig, HookConfig, Job, Project, Workflow } from "./types.js";
 
 export const YAML_FILES = ["quietloop.yml", "quietloop.yaml"];
@@ -56,6 +57,7 @@ const HookSchema = z.object({ enabled: z.boolean().optional(), profile: Name.opt
 const EnvVars = z.array(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/, "an environment variable name")).max(30);
 
 // .claude/gates.json, as written by quietloop 0.1–0.8.
+const PARALLEL_NEEDS_SHARDS = [(j: { shards?: number; parallel?: number }) => j.parallel === undefined || j.shards !== undefined, "parallel is only for a job with shards"] as const;
 const LegacyGate = z.union([
   Command,
   z.object({
@@ -64,7 +66,9 @@ const LegacyGate = z.union([
     env: z.array(RepoPath).max(50).optional(),
     changed: Command.refine(withFiles, "needs a {files} placeholder").optional(),
     changedMatch: Globs.optional(),
-  }).strict(),
+    shards: z.number().int().min(2).max(20).optional(),
+    parallel: z.number().int().min(1).max(20).optional(),
+  }).strict().refine(...PARALLEL_NEEDS_SHARDS),
 ]);
 const LegacySchema = z.object({
   $schema: z.string().optional(),
@@ -98,7 +102,9 @@ const JobYml = z.object({
   retries: z.number().int().min(0).max(5).optional(),
   optional: z.boolean().optional(),
   changed: z.union([z.boolean(), ChangedObj]).optional(),
-}).strict().superRefine((j, ctx) => {
+  shards: z.number().int().min(2).max(20).optional(),
+  parallel: z.number().int().min(1).max(20).optional(),
+}).strict().refine(...PARALLEL_NEEDS_SHARDS).superRefine((j, ctx) => {
   const kinds = [j.adapter && "adapter", j.run && "run", j.shell && "shell"].filter(Boolean);
   if (kinds.length !== 1) ctx.addIssue({ code: "custom", message: "give exactly one of adapter, run or shell" });
   if (j.with && !j.adapter) ctx.addIssue({ code: "custom", path: ["with"], message: "with is only for adapter jobs" });
@@ -144,6 +150,10 @@ function issues(file: string, err: z.ZodError): ConfigError {
   return new ConfigError(`${file} is not valid:\n${lines.join("\n")}`);
 }
 
+/** The jobs that ask to be split. */
+const shardsOf = (jobs: Record<string, string | { shards?: number; parallel?: number }>): Record<string, { shards: number; parallel: number }> =>
+  Object.fromEntries(Object.entries(jobs).flatMap(([n, j]) => (typeof j === "object" && j.shards ? [[n, { shards: j.shards, parallel: j.parallel ?? 1 }]] : [])));
+
 const steps = (items: Array<string | string[]>): string[][] => items.map((i) => (Array.isArray(i) ? i : [i]));
 
 function compileLegacy(data: z.output<typeof LegacySchema>, file: string, sha256: string, root: string): Project {
@@ -159,7 +169,7 @@ function compileLegacy(data: z.output<typeof LegacySchema>, file: string, sha256
   const workflows: Record<string, Workflow> = {};
   for (const [name, items] of Object.entries(data.profiles ?? {})) workflows[name] = { name, steps: steps(items), concurrency: null };
   return {
-    source: "gates.json", file, sha256, name: path.basename(root), jobs, workflows,
+    source: "gates.json", file, sha256, name: path.basename(root), jobs, workflows, groups: {},
     env: data.env ?? [], envVars: data.envVars ?? [], keyCommands: data.keyCommands ?? [], reviewTriggers: data.reviewTriggers ?? [],
     guard: (data.guard ?? {}) as GuardConfig, hook: (data.hook ?? {}) as HookConfig,
   };
@@ -191,7 +201,7 @@ function compileYml(data: z.output<typeof YmlSchema>, file: string, sha256: stri
       : { name, steps: steps(w.jobs), concurrency: w.concurrency ?? null, description: w.description };
   }
   return {
-    source: "quietloop.yml", file, sha256, name: data.project?.name ?? path.basename(root), jobs, workflows,
+    source: "quietloop.yml", file, sha256, name: data.project?.name ?? path.basename(root), jobs, workflows, groups: {},
     env: data.env ?? [], envVars: data.envVars ?? [], keyCommands: data.keyCommands ?? [], reviewTriggers: data.reviewTriggers ?? [],
     guard: (data.guard ?? {}) as GuardConfig, hook: (data.hook ?? {}) as HookConfig,
   };
@@ -270,12 +280,14 @@ export function loadProject(root: string): Project {
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const text = bytes.toString("utf8");
   let project: Project;
+  let split: string[];
   if (file === LEGACY_FILE) {
     let raw: unknown;
     try { raw = JSON.parse(text); } catch (e) { throw new ConfigError(`${file} is not valid JSON: ${(e as Error).message}`); }
     const r = LegacySchema.safeParse(raw);
     if (!r.success) throw issues(file, r.error);
     project = compileLegacy(r.data, file, sha256, root);
+    split = splitJobs(project, shardsOf(r.data.gates));
   } else {
     const doc = parseDocument(text, { prettyErrors: true, uniqueKeys: true });
     if (doc.errors.length) throw new ConfigError(`${file} is not valid YAML:\n  ${doc.errors.map((e) => e.message.split("\n")[0]).join("\n  ")}`);
@@ -284,8 +296,9 @@ export function loadProject(root: string): Project {
     const r = YmlSchema.safeParse(raw);
     if (!r.success) throw issues(file, r.error);
     project = compileYml(r.data, file, sha256, root);
+    split = splitJobs(project, shardsOf(r.data.jobs));
   }
-  const problems = crossCheck(project, root);
+  const problems = split.length ? split : crossCheck(project, root);
   if (problems.length) throw new ConfigError(`${file} is not valid:\n${problems.slice(0, 20).map((p) => `  ${p}`).join("\n")}`);
   return project;
 }

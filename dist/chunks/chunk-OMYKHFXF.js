@@ -16,6 +16,10 @@ var withoutDefaultProject = (args) => {
 };
 var CD_BASH = /^\s*(?:cd|pushd)\s+(?:"([^"`$]+)"|'([^']+)'|((?![-~])[^\s"'`$;&|<>()*?{}[\]\\]+))[ \t]*(?:&&|;|\r?\n)\s*/;
 var CD_POWERSHELL = /^\s*(?:cd|pushd|set-location)\s+(?:"([^"`$]+)"|'([^']+)'|((?![-~])[^\s"'`$;&|<>()*?{}[\]]+))[ \t]*(?:&&|;|\r?\n)\s*/i;
+function vitestKey(args) {
+  const m = /^(?:run ?)?(?:(?:--config|-c)[= ]([^\s"]+))?(?: run)?$/.exec(args.join(" "));
+  return m ? `tool:vitest${m[1] ? ` ${folder(m[1])}` : ""}` : null;
+}
 function leadingCd(command, powershell = false) {
   const m = (powershell ? CD_POWERSHELL : CD_BASH).exec(command);
   if (!m) return null;
@@ -53,7 +57,7 @@ function keyOf(words) {
   if (tool === "mvn" || tool === "mvnw") return args.includes("test") && only(args, /^(test|-B|--batch-mode|-q|--quiet|-ntp|--no-transfer-progress)$/) ? "tool:mvn-test" : null;
   if (tool === "gradle" || tool === "gradlew") return args.includes("test") && only(args, /^(test|-q|--quiet|--console=plain)$/) ? "tool:gradle-test" : null;
   if (tool === "tsc") return args.includes("--noEmit") && only(withoutDefaultProject(args), /^(--noEmit|--pretty|false)$/) ? "tool:tsc" : null;
-  if (tool === "vitest") return only(args, /^run$/) ? "tool:vitest" : null;
+  if (tool === "vitest") return vitestKey(args);
   if (tool === "jest") return only(args, /^--ci$/) ? "tool:jest" : null;
   if (tool === "eslint") return only(args, /^\.$/) ? "tool:eslint" : null;
   if (tool === "pytest") return only(args, /^(-q|--junitxml=\S+)$/) ? "tool:pytest" : null;
@@ -76,11 +80,23 @@ function expand(key, dir) {
 }
 var ALL = "-all";
 var withPlain = (keys) => keys.flatMap((k) => k?.startsWith("tool:cargo-") && k.endsWith(ALL) ? [k, k.slice(0, -ALL.length)] : [k]);
+function withoutShard(words) {
+  const i = words.findIndex((w) => /^--shard(=|$)/.test(w));
+  if (i < 0) return { words, part: false };
+  const rest = words.toSpliced(i, words[i] === "--shard" ? 2 : 1);
+  return { words: rest.at(-1) === "--" ? rest.slice(0, -1) : rest, part: true };
+}
 function jobKeys(job) {
   const e = job.exec;
-  if (e.kind === "argv") return withPlain([keyOf(e.argv)]);
-  if (e.kind === "shell") return withPlain(segments(e.command).map(keyOf));
-  const o = e.with;
+  const key = (words) => keyOf(job.shard ? withoutShard(words).words : words);
+  if (e.kind === "argv") return withPlain([key(e.argv)]);
+  if (e.kind === "shell") return withPlain(segments(e.command).map(key));
+  const o = { ...e.with };
+  if (job.shard && o.args) {
+    o.args = withoutShard(o.args).words;
+    if (!o.args.length) delete o.args;
+  }
+  if (e.adapter === "vitest" && Object.keys(o).every((k) => k === "config")) return [vitestKey(o.config ? ["--config", o.config] : [])];
   if (e.adapter === "junit") return [keyOf(o.run ?? [])];
   if (e.adapter === "npm-script" || e.adapter === "build") return o.args?.length ? [] : [`script:${o.script ?? "build"}`];
   return Object.keys(o).length ? [] : [`tool:${e.adapter}`];
@@ -91,12 +107,13 @@ var LOOKS = /^(tail|head|grep|rg|sed|awk|cut|sort|uniq|wc|tee|cat|echo|printf|tr
 function coveringJobs(command, project, root, cwd) {
   if (command.includes("QUIETLOOP_RAW")) return [];
   const parts = segments(command);
-  if (parts.some((w) => /^(cd|pushd|set-location)$/i.test(w[0]))) return [];
+  if (parts.some((w) => /^((do|then|else|\{|!) )*(cd|pushd|set-location)( |$)/i.test(w.join(" ")))) return [];
   const dir = path.join(root, folder(cwd));
-  const here = Object.values(project.jobs).filter((j) => folder(j.cwd) === folder(cwd)).map((j) => ({ name: j.name, keys: new Set(jobKeys(j).flatMap((k) => expand(k, dir))) }));
-  const covering = parts.map((words) => {
+  const here = Object.values(project.jobs).filter((j) => folder(j.cwd) === folder(cwd)).map((j) => ({ name: j.shard?.of ?? j.name, split: !!j.shard, keys: new Set(jobKeys(j).flatMap((k) => expand(k, dir))) }));
+  const covering = parts.map((raw) => {
+    const { words, part } = withoutShard(raw);
     const keys = expand(keyOf(words), dir);
-    return here.find((j) => keys.some((k) => j.keys.has(k)))?.name;
+    return here.find((j) => (j.split || !part) && keys.some((k) => j.keys.has(k)))?.name;
   });
   const outputUsed = (i) => BUILDS.test(keyOf(parts[i]) ?? "") && parts.some((w, k) => k > i && !covering[k] && !LOOKS.test(w[0]));
   return [...new Set(covering.filter((name, i) => name !== void 0 && !outputUsed(i)))];

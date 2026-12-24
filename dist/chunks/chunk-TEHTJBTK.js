@@ -10,7 +10,10 @@ import {
 import {
   canonical,
   sha256
-} from "./chunk-XYOTMGUL.js";
+} from "./chunk-XML63HOA.js";
+import {
+  expandNames
+} from "./chunk-P7TIDMV6.js";
 
 // src/policy.ts
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
@@ -50,8 +53,8 @@ function workflowFingerprint(p, names) {
       steps.push(...p.workflows[n].steps);
       p.workflows[n].steps.flat().forEach(add);
     } else {
-      steps.push([n]);
-      add(n);
+      steps.push(expandNames(p, [n]));
+      expandNames(p, [n]).forEach(add);
     }
   }
   const pol = policyOf(p);

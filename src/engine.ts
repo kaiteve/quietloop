@@ -17,6 +17,8 @@ export interface EngineJob {
   retries: number;
   /** A failed optional job does not fail the run or stop other jobs; jobs that need it are still blocked. */
   optional: boolean;
+  /** Jobs of one group, of which only `limit` run at once. */
+  group?: { name: string; limit: number };
   run(attempt: number, signal: AbortSignal): Promise<JobOutcome & { retryable?: boolean }>;
 }
 
@@ -115,6 +117,7 @@ export async function runGraph(jobs: EngineJob[], opts: EngineOptions): Promise<
     for (const j of jobs) {
       if (running.size >= limit) break;
       if (rec.get(j.name)!.state !== "QUEUED" || running.has(j.name)) continue;
+      if (j.group && [...running.keys()].filter((n) => byName.get(n)!.group?.name === j.group!.name).length >= j.group.limit) continue;
       const p = runOne(byName.get(j.name)!).finally(() => running.delete(j.name));
       running.set(j.name, p);
     }

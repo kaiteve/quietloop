@@ -8,6 +8,7 @@
 // (QUIETLOOP_POLICY_SHA256 or the Action's `policy` input) from a place the code change can't edit.
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { canonical, sha256 } from "./config.js";
+import { expandNames } from "./shards.js";
 import { home } from "./stats.js";
 import { detectAgent } from "./telemetry.js";
 import type { Project } from "./types.js";
@@ -37,7 +38,7 @@ export function workflowFingerprint(p: Project, names: string[]): string {
   const add = (n: string) => { if (jobs.has(n) || !p.jobs[n]) return; jobs.add(n); p.jobs[n].needs.forEach(add); };
   const steps: string[][] = [];
   for (const n of names) {
-    if (p.workflows[n]) { steps.push(...p.workflows[n].steps); p.workflows[n].steps.flat().forEach(add); } else { steps.push([n]); add(n); }
+    if (p.workflows[n]) { steps.push(...p.workflows[n].steps); p.workflows[n].steps.flat().forEach(add); } else { steps.push(expandNames(p, [n])); expandNames(p, [n]).forEach(add); }
   }
   const pol = policyOf(p) as { jobs: Record<string, unknown> };
   return sha256(canonical({ steps, jobs: Object.fromEntries([...jobs].sort().map((n) => [n, pol.jobs[n]])) }));

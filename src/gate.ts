@@ -28,6 +28,7 @@ import { pinStatus, workflowFingerprint } from "./policy.js";
 import { matcher } from "./glob.js";
 import { rememberRepo } from "./known-repos.js";
 import { compareCounts } from "./narrowed.js";
+import { everyJob, jobNames } from "./shards.js";
 import { changedTests, failedIn, named } from "./flaky.js";
 import { atCommit } from "./before.js";
 import { dropPass, keepPass, passOn } from "./passes.js";
@@ -429,10 +430,11 @@ export function parseArgs(args: string[], fallback = "quick"): CheckOptions {
 export function planSteps(project: Project, targets: string[]): string[][] {
   const steps: string[][] = [];
   for (const t of targets) {
-    if ((t === "quick" || t === "full") && !Object.hasOwn(project.workflows, t) && !Object.hasOwn(project.jobs, t)) steps.push(...Object.keys(project.jobs).map((n) => [n]));
+    if ((t === "quick" || t === "full") && !Object.hasOwn(project.workflows, t) && !Object.hasOwn(project.jobs, t)) steps.push(...everyJob(project));
     else if (Object.hasOwn(project.workflows, t)) steps.push(...project.workflows[t].steps.map((s) => [...s]));
+    else if (Object.hasOwn(project.groups, t)) steps.push([...project.groups[t]]);
     else if (Object.hasOwn(project.jobs, t)) steps.push([t]);
-    else throw new Error(`Unknown job or workflow: ${t}. Jobs: ${Object.keys(project.jobs).join(", ")}; workflows: ${Object.keys(project.workflows).join(", ") || "(none)"}`);
+    else throw new Error(`Unknown job or workflow: ${t}. Jobs: ${jobNames(project).join(", ")}; workflows: ${Object.keys(project.workflows).join(", ") || "(none)"}`);
   }
   return steps;
 }
@@ -805,7 +807,7 @@ async function runChecks(
       }
       if (flaky && !job.optional) flakyJobs.push(name);
       // Evidence for `quietloop receipt`: when this full check last passed on these exact inputs.
-      const narrowed = tests && !plan.slot.includes("@") ? compareCounts(root, state, name, tests, plan.command, findBase(root).commit, snap.tree) : undefined;
+      const narrowed = tests && !job.shard && !plan.slot.includes("@") ? compareCounts(root, state, name, tests, plan.command, findBase(root).commit, snap.tree) : undefined;
       if (!plan.slot.includes("@")) (state.proof ??= {})[name] = { key: plan.key, at: new Date().toISOString(), secs, flaky: flaky || undefined, cmd: plan.command, exit: r!.code, output: r!.output, tests, tool: plan.tool, narrowed };
       if (!flaky) clean.push({ job, slot: plan.slot, key: plan.key, at: new Date().toISOString(), ...(plan.slot.includes("@") ? {} : { proof: state.proof![name] }) });
       delete state.failed[plan.slot];
@@ -864,6 +866,7 @@ async function runChecks(
 
   const engineJobs: EngineJob[] = names.map((name) => ({
     name, deps: [...deps.get(name)!], retries: project.jobs[name].retries, optional: project.jobs[name].optional,
+    group: project.jobs[name].shard && { name: project.jobs[name].shard!.of, limit: project.jobs[name].shard!.parallel },
     run: (attempt, signal) => runJob(name, attempt, signal),
   }));
   const workflow = opts.targets.length === 1 ? project.workflows[opts.targets[0]] : undefined;
@@ -873,6 +876,33 @@ async function runChecks(
     signal: opts.signal,
     onEvent: (e) => journal.write(e.type === "job" ? { type: "job", job: e.job, state: e.state, attempt: e.attempt, reason: e.reason } : { type: "run-state", state: e.state }),
   });
+  // The parts of a split job are counted together: a test may move from one part to another, which is no loss.
+  for (const [of, parts] of Object.entries(project.groups)) {
+    const mine = results.filter((r) => parts.includes(r.name));
+    if (!mine.length) continue;
+    // Also with parts that ran in another run, or one by one: whoever ran them, together they are the suite.
+    const keys = parts.map((n) => plans.get(n)?.fullKey ?? jobKey(root, project, project.jobs[n], snap).key);
+    const proofs = parts.map((n, i) => (state.failed[n] === keys[i] ? undefined : state.proof?.[n]?.key === keys[i] ? state.proof[n] : passOn(state, n, keys[i])?.proof));
+    if (!proofs.every((p) => p?.tests)) continue;
+    const counted = keys.join(" ");
+    if (state.counted?.[of] === counted && !mine.some((r) => r.outcome === "pass" || r.outcome === "flaky")) continue; // nothing new
+    (state.counted ??= {})[of] = counted;
+    const sum = (k: keyof TestCounts): number => proofs.reduce((n, p) => n + p!.tests![k], 0);
+    const total: TestCounts = { total: sum("total"), passed: sum("passed"), failed: sum("failed"), skipped: sum("skipped") };
+    const narrowed = compareCounts(root, state, of, total, proofs[0]!.cmd, findBase(root).commit, snap.tree);
+    // On every saved copy of the first part's proof: the pass kept for going back to this code has its own.
+    for (const [i, n] of parts.entries()) {
+      for (const p of [proofs[i], state.proof?.[n], ...(state.passes?.[n] ?? []).map((x) => x.proof)]) {
+        if (p?.key !== keys[i]) continue;
+        delete p.narrowed;
+        if (narrowed && i === 0) p.narrowed = { ...narrowed, of };
+      }
+    }
+    if (!narrowed) continue;
+    const first = results.find((r) => r.name === parts[0]);
+    if (first) first.narrowed = proofs[0]!.narrowed;
+    say(`  NARROWED: ${of} ran ${narrowed.now} test(s) in ${parts.length} parts, ${narrowed.was} before. Command: ${proofs[0]!.cmd}`);
+  }
   // Remembered for later only when the job's inputs are the same after the run: an edit made meanwhile may be what
   // passed, and this pass would vouch for the code from before it.
   const after = clean.length ? snapshot(root) : undefined;
@@ -1017,6 +1047,10 @@ export async function runGates(root: string, args: string[]): Promise<void> {
 export function why(root: string, args: string[]): void {
   const project = loadProject(root);
   const name = args[0];
+  if (name && Object.hasOwn(project.groups, name)) {
+    for (const [i, part] of project.groups[name].entries()) { if (i) console.log(""); why(root, [part]); }
+    return;
+  }
   if (!name || !Object.hasOwn(project.jobs, name)) { console.error(`Use: quietloop why <job>. Jobs: ${Object.keys(project.jobs).join(", ")}`); process.exit(2); }
   const job = project.jobs[name];
   const snap = snapshot(root);

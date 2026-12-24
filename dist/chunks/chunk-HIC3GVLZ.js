@@ -23,11 +23,11 @@ import {
   findBase,
   guardSettings,
   namedBase
-} from "./chunk-JMNSHTC5.js";
+} from "./chunk-5TBWEFWP.js";
 import {
   pinStatus,
   workflowFingerprint
-} from "./chunk-CAT4Q752.js";
+} from "./chunk-TEHTJBTK.js";
 import {
   flushInBackground,
   track
@@ -46,13 +46,17 @@ import {
 } from "./chunk-OOJFQNHP.js";
 import {
   runGraph
-} from "./chunk-LECBQA6E.js";
+} from "./chunk-B4SGXQNU.js";
 import {
   atCommit
 } from "./chunk-GILCV23U.js";
 import {
   loadProject
-} from "./chunk-XYOTMGUL.js";
+} from "./chunk-XML63HOA.js";
+import {
+  everyJob,
+  jobNames
+} from "./chunk-P7TIDMV6.js";
 import {
   adapterOptions,
   getAdapter
@@ -442,10 +446,11 @@ function parseArgs(args, fallback = "quick") {
 function planSteps(project, targets) {
   const steps = [];
   for (const t of targets) {
-    if ((t === "quick" || t === "full") && !Object.hasOwn(project.workflows, t) && !Object.hasOwn(project.jobs, t)) steps.push(...Object.keys(project.jobs).map((n) => [n]));
+    if ((t === "quick" || t === "full") && !Object.hasOwn(project.workflows, t) && !Object.hasOwn(project.jobs, t)) steps.push(...everyJob(project));
     else if (Object.hasOwn(project.workflows, t)) steps.push(...project.workflows[t].steps.map((s) => [...s]));
+    else if (Object.hasOwn(project.groups, t)) steps.push([...project.groups[t]]);
     else if (Object.hasOwn(project.jobs, t)) steps.push([t]);
-    else throw new Error(`Unknown job or workflow: ${t}. Jobs: ${Object.keys(project.jobs).join(", ")}; workflows: ${Object.keys(project.workflows).join(", ") || "(none)"}`);
+    else throw new Error(`Unknown job or workflow: ${t}. Jobs: ${jobNames(project).join(", ")}; workflows: ${Object.keys(project.workflows).join(", ") || "(none)"}`);
   }
   return steps;
 }
@@ -722,7 +727,7 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
         if (!plan.slot.includes("@")) (state.fullPass ??= {})[name] = { tree: snap.tree, setup: plan.setup };
       }
       if (flaky && !job.optional) flakyJobs.push(name);
-      const narrowed = tests && !plan.slot.includes("@") ? compareCounts(root, state, name, tests, plan.command, findBase(root).commit, snap.tree) : void 0;
+      const narrowed = tests && !job.shard && !plan.slot.includes("@") ? compareCounts(root, state, name, tests, plan.command, findBase(root).commit, snap.tree) : void 0;
       if (!plan.slot.includes("@")) (state.proof ??= {})[name] = { key: plan.key, at: (/* @__PURE__ */ new Date()).toISOString(), secs, flaky: flaky || void 0, cmd: plan.command, exit: r.code, output: r.output, tests, tool: plan.tool, narrowed };
       if (!flaky) clean.push({ job, slot: plan.slot, key: plan.key, at: (/* @__PURE__ */ new Date()).toISOString(), ...plan.slot.includes("@") ? {} : { proof: state.proof[name] } });
       delete state.failed[plan.slot];
@@ -784,6 +789,7 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
     deps: [...deps.get(name)],
     retries: project.jobs[name].retries,
     optional: project.jobs[name].optional,
+    group: project.jobs[name].shard && { name: project.jobs[name].shard.of, limit: project.jobs[name].shard.parallel },
     run: (attempt, signal) => runJob(name, attempt, signal)
   }));
   const workflow = opts.targets.length === 1 ? project.workflows[opts.targets[0]] : void 0;
@@ -793,6 +799,30 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
     signal: opts.signal,
     onEvent: (e) => journal.write(e.type === "job" ? { type: "job", job: e.job, state: e.state, attempt: e.attempt, reason: e.reason } : { type: "run-state", state: e.state })
   });
+  for (const [of, parts] of Object.entries(project.groups)) {
+    const mine = results.filter((r) => parts.includes(r.name));
+    if (!mine.length) continue;
+    const keys = parts.map((n) => plans.get(n)?.fullKey ?? jobKey(root, project, project.jobs[n], snap).key);
+    const proofs = parts.map((n, i) => state.failed[n] === keys[i] ? void 0 : state.proof?.[n]?.key === keys[i] ? state.proof[n] : passOn(state, n, keys[i])?.proof);
+    if (!proofs.every((p) => p?.tests)) continue;
+    const counted = keys.join(" ");
+    if (state.counted?.[of] === counted && !mine.some((r) => r.outcome === "pass" || r.outcome === "flaky")) continue;
+    (state.counted ??= {})[of] = counted;
+    const sum = (k) => proofs.reduce((n, p) => n + p.tests[k], 0);
+    const total = { total: sum("total"), passed: sum("passed"), failed: sum("failed"), skipped: sum("skipped") };
+    const narrowed = compareCounts(root, state, of, total, proofs[0].cmd, findBase(root).commit, snap.tree);
+    for (const [i, n] of parts.entries()) {
+      for (const p of [proofs[i], state.proof?.[n], ...(state.passes?.[n] ?? []).map((x) => x.proof)]) {
+        if (p?.key !== keys[i]) continue;
+        delete p.narrowed;
+        if (narrowed && i === 0) p.narrowed = { ...narrowed, of };
+      }
+    }
+    if (!narrowed) continue;
+    const first = results.find((r) => r.name === parts[0]);
+    if (first) first.narrowed = proofs[0].narrowed;
+    say(`  NARROWED: ${of} ran ${narrowed.now} test(s) in ${parts.length} parts, ${narrowed.was} before. Command: ${proofs[0].cmd}`);
+  }
   const after = clean.length ? snapshot(root) : void 0;
   for (const { job, slot, ...pass } of clean) {
     if (after.tree === snap.tree || jobKey(root, project, job, after).key === plans.get(job.name).fullKey) keepPass(state, slot, pass);
@@ -947,6 +977,13 @@ async function runGates(root, args) {
 function why(root, args) {
   const project = loadProject(root);
   const name = args[0];
+  if (name && Object.hasOwn(project.groups, name)) {
+    for (const [i, part] of project.groups[name].entries()) {
+      if (i) console.log("");
+      why(root, [part]);
+    }
+    return;
+  }
   if (!name || !Object.hasOwn(project.jobs, name)) {
     console.error(`Use: quietloop why <job>. Jobs: ${Object.keys(project.jobs).join(", ")}`);
     process.exit(2);

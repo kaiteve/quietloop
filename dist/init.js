@@ -9,9 +9,10 @@ import {
   detectYaml,
   init,
   packageManager
-} from "./chunks/chunk-6MPA4RVG.js";
+} from "./chunks/chunk-R4NTW65Q.js";
 import "./chunks/chunk-L22OLKFO.js";
-import "./chunks/chunk-XYOTMGUL.js";
+import "./chunks/chunk-XML63HOA.js";
+import "./chunks/chunk-P7TIDMV6.js";
 import "./chunks/chunk-6TMKYSPT.js";
 import "./chunks/chunk-TXCGJIJR.js";
 import "./chunks/chunk-OAWGDWU3.js";

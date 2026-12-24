@@ -92,8 +92,8 @@ export interface Receipt {
 /** The workflow a receipt covers: --workflow, else "full", else every job. */
 function receiptJobs(p: Project, workflow?: string): { name: string; jobs: string[] } {
   const name = workflow ?? (p.workflows.full ? "full" : "all");
-  if (workflow && workflow !== "quick" && workflow !== "full" && !p.workflows[workflow] && !p.jobs[workflow]) throw new Error(`Unknown workflow: ${workflow}. Workflows: ${Object.keys(p.workflows).join(", ") || "(none)"}`);
-  const listed = p.workflows[name] ? p.workflows[name].steps.flat() : p.jobs[name] ? [name] : Object.keys(p.jobs);
+  if (workflow && workflow !== "quick" && workflow !== "full" && !p.workflows[workflow] && !p.jobs[workflow] && !p.groups[workflow]) throw new Error(`Unknown workflow: ${workflow}. Workflows: ${Object.keys(p.workflows).join(", ") || "(none)"}`);
+  const listed = p.workflows[name] ? p.workflows[name].steps.flat() : p.groups[name] ?? (p.jobs[name] ? [name] : Object.keys(p.jobs));
   const all = new Set<string>();
   const add = (n: string) => { if (all.has(n)) return; all.add(n); p.jobs[n].needs.forEach(add); };
   listed.forEach(add);
@@ -169,7 +169,7 @@ export function buildReceipt(root: string, { base: ref, baseName, earlier = [], 
     ...required.filter((c) => c.result !== "pass").map((c) => `${c.name} ${c.result === "fail" ? `failed${repeated(c.name)}${blockedNote(c.name)}` : "not run on this code"}`),
     ...claimed.map((c) => `${c.name} passed by claim (${c.claim!.source}), not run by quietloop`),
     ...checks.filter((c) => !c.mandatory && c.result === "fail").map((c) => `optional ${c.name} failed`),
-    ...checks.filter((c) => c.narrowed).map((c) => `${c.name} ran ${c.narrowed!.now} test(s), ${c.narrowed!.was} before`),
+    ...checks.filter((c) => c.narrowed).map((c) => `${c.narrowed!.of ?? c.name} ran ${c.narrowed!.now} test(s), ${c.narrowed!.was} before`),
     ...(tamper.length ? [`${tamper.length} tamper finding(s) to review`] : []),
   ];
   const verdict = verdictOf(checks, pin.state, tamper.length);
@@ -234,7 +234,7 @@ export function toMarkdown(r: Receipt): string {
   if (counted.length) {
     L.push("Tests run:");
     for (const c of counted) L.push(`- ${c.name}: ${c.tests!.total - c.tests!.skipped} test(s), ${code(c.command)}`);
-    for (const c of counted.filter((x) => x.narrowed)) L.push(`**Fewer tests ran in ${c.name}: ${c.narrowed!.now}, ${c.narrowed!.was} before** (then with ${code(c.narrowed!.wasCommand)}). Check the run was not narrowed.`);
+    for (const c of counted.filter((x) => x.narrowed)) L.push(`**Fewer tests ran in ${c.narrowed!.of ?? c.name}: ${c.narrowed!.now}, ${c.narrowed!.was} before** (then with ${code(c.narrowed!.wasCommand)}). Check the run was not narrowed.`);
     L.push("");
   }
   const run = r.checks.filter((c) => c.command);
