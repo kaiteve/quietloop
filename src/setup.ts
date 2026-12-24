@@ -39,7 +39,7 @@ export async function setupCommand(root: string, args: string[]): Promise<number
   const settings = i >= 0 && args[i + 1] ? args[i + 1] : defaultSettingsPath();
   const plan = planSetup(root, settings);
   if (plan.unsupported) {
-    console.error("quietloop setup: found no package.json scripts or pyproject.toml to build checks from, and no quietloop config. Write one by hand (see `quietloop init --help`), then run setup again. Nothing was changed.");
+    console.error("quietloop setup: found no package.json scripts, pyproject.toml, go.mod, Cargo.toml, pom.xml, Gradle build or .NET project to build checks from, and no quietloop config. Write one by hand (see `quietloop init --help`), then run setup again. Nothing was changed.");
     return 2;
   }
   const steps = [plan.config, plan.agents, plan.gitignore, plan.hooks].filter((s): s is string => s !== null);

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Faster runs, most of all with many new files.** The tamper guard and `review-scope` started one or two git processes for every untracked file; now the number does not grow with the files. A small run also starts fewer: finding the main branch, reading the committed config and comparing with HEAD take fewer calls. What is checked does not change.
+- **Fixed: the tamper guard and `review-scope` missed untracked files with non-ASCII names.** A skipped test in a new file called `naïve.test.js` was not reported.
+- **Setup for more stacks.** `quietloop init` and `quietloop setup` write `pnpm`, `yarn` or `bun` commands when the repo uses one of them (by its lockfile, else `packageManager`), and set up Go, Rust, Java (Maven, Gradle) and .NET projects. The pre-command hook recognises their raw check commands (`pnpm test`, `go test ./...`, `cargo test`, `dotnet test`, `mvn test`, ...).
+- **Fixed: a failing Maven test was shown without its name.** Surefire's list of failing tests and Maven's compile errors are now in the summary.
+- **Going back to code that passed is a skip.** The last ten clean passes of each check are kept for 14 days with their evidence, not only the latest one, so a revert, a stash or a switch between branches does not run them again. A failure or a flaky pass on the same inputs ends an earlier pass.
+- **Fixed: undoing an edit made while a check ran could skip the check.** The pass was kept for the code from before the edit, which may never have passed, so with `--changed` going straight back to that code was a skip.
+
 ## 0.24.0
 
 - **quietloop is a Claude Code plugin.** `claude plugin marketplace add litsense-labs/quietloop`, then `claude plugin install quietloop@quietloop`, brings the hooks, the skill, the MCP server and the `quietloop` command, and `claude plugin update` updates them together. The plugin's files come from this npm package.

@@ -9,6 +9,7 @@ import {
 import { readFileSync } from "node:fs";
 import path from "node:path";
 var only = (args, allowed) => args.every((a) => allowed.test(a));
+var PM_COMMAND = /^(add|audit|config|create|dlx|exec|help|i|import|info|init|install|licenses|link|list|ls|outdated|pack|patch|prune|publish|rebuild|remove|rm|store|un|uninstall|unlink|up|update|upgrade|why|x)$/;
 function keyOf(words) {
   let w = words.slice();
   while (w.length && /^(\w+=\S*|export|command|exec|time)$/.test(w[0])) w.shift();
@@ -16,11 +17,28 @@ function keyOf(words) {
   if (/^(uv|poetry|pdm)$/.test(w[0] ?? "") && w[1] === "run") w = w.slice(2);
   if (/^(python3?|py)$/.test(w[0] ?? "") && w[1] === "-m") w = w.slice(2);
   if (w[0] === "npx") w = w.slice(w[1] === "-y" ? 2 : 1);
-  const [tool, ...args] = w;
+  if (/^(pnpm|yarn)$/.test(w[0] ?? "") && w[1] === "exec" || w[0] === "bun" && w[1] === "x") w = w.slice(2);
+  if (w[0] === "bunx") w = w.slice(1);
+  const [first, ...args] = w;
+  const tool = first?.replace(/^\.[\\/](?=mvnw|gradlew)/, "").replace(/\.(cmd|bat)$/i, "");
   if (tool === "npm") {
     if (args.length === 1 && (args[0] === "test" || args[0] === "t")) return "script:test";
     return args.length === 2 && args[0] === "run" ? `script:${args[1]}` : null;
   }
+  if (tool === "pnpm" || tool === "yarn") {
+    if (args.length === 2 && args[0] === "run") return `script:${args[1]}`;
+    if (args.length !== 1 || !/^[A-Za-z]/.test(args[0]) || PM_COMMAND.test(args[0])) return null;
+    return `script:${tool === "pnpm" && args[0] === "t" ? "test" : args[0]}`;
+  }
+  if (tool === "bun") return args.length === 2 && args[0] === "run" ? `script:${args[1]}` : args.length === 1 && args[0] === "test" ? "tool:bun-test" : null;
+  if (tool === "go") return /^(test|vet|build)$/.test(args[0] ?? "") && args.includes("./...") && only(args.slice(1), /^(\.\/\.\.\.|-v)$/) ? `tool:go-${args[0]}` : null;
+  if (tool === "cargo") {
+    if (!/^(test|build|check)$/.test(args[0] ?? "") || !only(args.slice(1), /^(--workspace|--all|-q|--quiet)$/)) return null;
+    return `tool:cargo-${args[0]}${args.some((a) => /^--(workspace|all)$/.test(a)) ? ALL : ""}`;
+  }
+  if (tool === "dotnet") return args[0] === "test" && only(args.slice(1), /^--nologo$/) ? "tool:dotnet-test" : null;
+  if (tool === "mvn" || tool === "mvnw") return args.includes("test") && only(args, /^(test|-B|--batch-mode|-q|--quiet|-ntp|--no-transfer-progress)$/) ? "tool:mvn-test" : null;
+  if (tool === "gradle" || tool === "gradlew") return args.includes("test") && only(args, /^(test|-q|--quiet|--console=plain)$/) ? "tool:gradle-test" : null;
   if (tool === "tsc") return args.includes("--noEmit") && only(args, /^(--noEmit|--pretty|false)$/) ? "tool:tsc" : null;
   if (tool === "vitest") return only(args, /^run$/) ? "tool:vitest" : null;
   if (tool === "jest") return only(args, /^--ci$/) ? "tool:jest" : null;
@@ -43,10 +61,12 @@ function expand(key, dir) {
     return [key];
   }
 }
+var ALL = "-all";
+var withPlain = (keys) => keys.flatMap((k) => k?.startsWith("tool:cargo-") && k.endsWith(ALL) ? [k, k.slice(0, -ALL.length)] : [k]);
 function jobKeys(job) {
   const e = job.exec;
-  if (e.kind === "argv") return [keyOf(e.argv)];
-  if (e.kind === "shell") return segments(e.command).map(keyOf);
+  if (e.kind === "argv") return withPlain([keyOf(e.argv)]);
+  if (e.kind === "shell") return withPlain(segments(e.command).map(keyOf));
   const o = e.with;
   if (e.adapter === "junit") return [keyOf(o.run ?? [])];
   if (e.adapter === "npm-script" || e.adapter === "build") return o.args?.length ? [] : [`script:${o.script ?? "build"}`];

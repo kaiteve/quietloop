@@ -3,7 +3,7 @@ import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
   pinStatus
-} from "./chunk-J5YB7Q3S.js";
+} from "./chunk-XQTJFSLU.js";
 import {
   detectAgent
 } from "./chunk-Y5HVQYGA.js";
@@ -11,7 +11,7 @@ import {
   guardConfigAt,
   loadProject,
   rawGuardConfig
-} from "./chunk-RHXU3MRD.js";
+} from "./chunk-XYOTMGUL.js";
 
 // src/guard-base.ts
 import { spawnSync } from "node:child_process";
@@ -42,18 +42,22 @@ function nearest(root, refs) {
     const ref = full.replace(/^refs\/(remotes|heads)\//, "");
     if (!best || ahead < best.ahead) best = { ref, commit, label: `${ref} (${commit.slice(0, 8)})`, ahead };
   }
-  return best && { ref: best.ref, commit: best.commit, label: best.label };
+  return best && { ref: best.ref, commit: best.commit, label: best.label, ...best.ahead === 0 ? { atHead: true } : {} };
 }
 function namedBase(root, ref) {
   const commit = ref === "HEAD" ? ref : git(root, ["merge-base", ref, "HEAD"]);
   return commit ? { ref, commit, label: ref } : null;
 }
+var REMOTE = ["refs/remotes/origin/main", "refs/remotes/origin/master"];
+var LOCAL = ["refs/heads/main", "refs/heads/master"];
 function findBase(root) {
-  const remoteHead = git(root, ["symbolic-ref", "-q", "refs/remotes/origin/HEAD"]);
-  const remote = remoteHead && nearest(root, [remoteHead]) || nearest(root, ["refs/remotes/origin/main", "refs/remotes/origin/master"]);
+  const refs = new Map((git(root, ["for-each-ref", "--format=%(refname) %(symref)", "refs/remotes/origin/HEAD", ...REMOTE, ...LOCAL]) ?? "").split("\n").map((l) => l.split(" ")));
+  const there = (names) => names.filter((r) => refs.has(r));
+  const remoteHead = refs.get("refs/remotes/origin/HEAD");
+  const remote = remoteHead && nearest(root, [remoteHead]) || nearest(root, there(REMOTE));
   if (remote) return remote;
-  const local = nearest(root, ["refs/heads/main", "refs/heads/master"]);
-  if (local && local.commit !== git(root, ["rev-parse", "HEAD"])) return local;
+  const local = nearest(root, there(LOCAL));
+  if (local && !local.atHead) return local;
   return { ref: "HEAD", commit: "HEAD", label: "HEAD (uncommitted changes only)" };
 }
 

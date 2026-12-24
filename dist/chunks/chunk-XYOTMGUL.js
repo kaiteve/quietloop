@@ -7671,9 +7671,17 @@ function guardSections(file, bytes) {
   return { ...g.success && g.data ? { guard: g.data } : {}, ...h.success && h.data ? { hook: h.data } : {} };
 }
 function guardConfigAt(root, commit) {
-  for (const file of [...YAML_FILES, LEGACY_FILE]) {
-    const r = spawnSync("git", ["show", `${commit}:./${file}`], { cwd: root, maxBuffer: 64 * 1024 * 1024 });
-    if (r.status === 0) return guardSections(file, r.stdout);
+  const files = [...YAML_FILES, LEGACY_FILE];
+  const r = spawnSync("git", ["cat-file", "--batch"], { cwd: root, input: files.map((f) => `${commit}:./${f}
+`).join(""), maxBuffer: 64 * 1024 * 1024 });
+  if (r.status !== 0) return null;
+  let at = 0;
+  for (const file of files) {
+    const end = r.stdout.indexOf(10, at);
+    if (end < 0) return null;
+    const blob = /^[0-9a-f]+ blob (\d+)$/.exec(r.stdout.toString("utf8", at, end));
+    if (blob) return guardSections(file, r.stdout.subarray(end + 1, end + 1 + Number(blob[1])));
+    at = end + 1;
   }
   return null;
 }

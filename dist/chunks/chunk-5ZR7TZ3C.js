@@ -3,13 +3,13 @@ import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
   olderGlobal
-} from "./chunk-ZQZBX5MP.js";
+} from "./chunk-GON6TNKZ.js";
 import {
   defaultSettingsPath,
   installedHookCommands,
   parseHookCommand,
   pluginEnabled
-} from "./chunk-KUM3T64Y.js";
+} from "./chunk-ZFXLUMG2.js";
 import {
   VERSION
 } from "./chunk-UWR2MYCX.js";
@@ -17,7 +17,7 @@ import {
   configExists,
   configFile,
   loadProject
-} from "./chunk-RHXU3MRD.js";
+} from "./chunk-XYOTMGUL.js";
 
 // src/doctor.ts
 import { spawnSync } from "node:child_process";

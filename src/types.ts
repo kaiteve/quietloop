@@ -107,11 +107,16 @@ export interface TestCounts { total: number; passed: number; failed: number; ski
 
 export interface SessionState { turnTree?: string; turnHead?: string; guardKeys?: string[]; guardAcked?: string[]; rounds?: number; at?: string }
 
+/** One clean pass: its cache key, when, and for a full run its evidence. */
+export interface Pass { key: string; at: string; proof?: Proof }
+
 export interface State {
   passed: Record<string, string>;
   failed: Record<string, string>;
   last: Record<string, { secs: number; logChars: number }>;
   proof?: Record<string, Proof>;
+  /** Per job slot, the latest clean passes, newest first: going back to earlier code reuses its pass. */
+  passes?: Record<string, Pass[]>;
   claims?: Record<string, Claim>;
   /** The code (git tree) each job last passed on in full, and its setup besides files: what --changed compares with. */
   fullPass?: Record<string, { tree: string; setup: string }>;

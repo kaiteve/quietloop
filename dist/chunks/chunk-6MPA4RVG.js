@@ -7,7 +7,7 @@ import {
 import {
   configFile,
   require_dist
-} from "./chunk-RHXU3MRD.js";
+} from "./chunk-XYOTMGUL.js";
 import {
   __toESM
 } from "./chunk-3JE7TMUH.js";
@@ -30,6 +30,15 @@ var DEFAULT_TRIGGERS = [
 var CODE_INPUTS = ["**", "!**/*.md", "!docs/**", "!.claude/**"];
 var BUILD_INPUTS = ["**", "!.claude/**"];
 var JS_FILES = ["**/*.{ts,tsx,js,jsx,mjs,cjs}"];
+function packageManager(root, pkg = {}) {
+  const has = (f) => existsSync(path.join(root, f));
+  if (has("pnpm-lock.yaml")) return "pnpm";
+  if (has("yarn.lock")) return "yarn";
+  if (has("bun.lock") || has("bun.lockb")) return "bun";
+  if (has("package-lock.json")) return "npm";
+  return /^(pnpm|yarn|bun)@/.exec(pkg.packageManager ?? "")?.[1] ?? "npm";
+}
+var EXEC = { npm: "npx", pnpm: "pnpm exec", yarn: "yarn run", bun: "bunx" };
 function detectConfig(root) {
   const gates = {};
   const fast = [];
@@ -39,17 +48,18 @@ function detectConfig(root) {
     const pkg = JSON.parse(readFileSync(pkgFile, "utf8"));
     const scripts = pkg.scripts ?? {};
     const deps = { ...pkg.dependencies, ...pkg.devDependencies };
+    const pm = packageManager(root, pkg);
     const pick = (name, candidates, list, extra) => {
       const s = candidates.find((c) => scripts[c]);
       if (!s) return;
-      gates[name] = { cmd: `npm run ${s}`, inputs: name === "type-check" || name === "lint" ? CODE_INPUTS : BUILD_INPUTS, ...extra(s) };
+      gates[name] = { cmd: `${pm} run ${s}`, inputs: name === "type-check" || name === "lint" ? CODE_INPUTS : BUILD_INPUTS, ...extra(s) };
       list.push(name);
     };
     const usesEslint = (s) => deps.eslint && /^\s*eslint\b/.test(scripts[s]);
     const usesVitest = (s) => deps.vitest && /^\s*vitest\b/.test(scripts[s]);
     pick("type-check", ["type-check", "typecheck", "tsc"], fast, () => ({}));
-    pick("lint", ["lint"], fast, (s) => usesEslint(s) ? { changed: "npx eslint {files}", changedMatch: JS_FILES } : {});
-    pick("test", ["test", "test:unit"], fast, (s) => usesVitest(s) ? { changed: "npx vitest related --run --passWithNoTests {files}", changedMatch: JS_FILES } : {});
+    pick("lint", ["lint"], fast, (s) => usesEslint(s) ? { changed: `${EXEC[pm]} eslint {files}`, changedMatch: JS_FILES } : {});
+    pick("test", ["test", "test:unit"], fast, (s) => usesVitest(s) ? { changed: `${EXEC[pm]} vitest related --run --passWithNoTests {files}`, changedMatch: JS_FILES } : {});
     pick("component", ["test:component"], slow, () => ({}));
     pick("integration", ["test:integration"], slow, () => ({}));
     pick("build", ["build"], slow, () => ({}));
@@ -59,6 +69,14 @@ function detectConfig(root) {
     gates["format"] = { cmd: `${run}ruff format --check .`, inputs: CODE_INPUTS, changed: `${run}ruff format --check {files}`, changedMatch: ["**/*.py"] };
     gates["test"] = { cmd: `${run}pytest -q`, inputs: BUILD_INPUTS };
     fast.push("lint", "format", "test");
+  }
+  if (!fast.length && !slow.length) {
+    const found = [detectGo, detectRust, detectJava, detectDotnet].map((detect) => detect(root)).find((d) => d);
+    for (const [name, job] of Object.entries(found?.jobs ?? {})) {
+      gates[name] = { cmd: job.shell ?? job.run.join(" "), inputs: job.inputs };
+    }
+    fast.push(...found?.fast ?? []);
+    slow.push(...found?.slow ?? []);
   }
   if (fast.length + slow.length === 0) return null;
   return {
@@ -81,7 +99,7 @@ function init(root, args = []) {
   } else {
     const config = detectConfig(root);
     if (!config) {
-      console.error("No package.json scripts or pyproject.toml found. Write .claude/gates.json by hand:");
+      console.error("No package.json scripts, pyproject.toml, go.mod, Cargo.toml, pom.xml, Gradle build or .NET project found. Write .claude/gates.json by hand:");
       console.error('{ "gates": { "test": "npm test" }, "profiles": { "quick": ["test"], "full": ["test"] }, "reviewTriggers": [] }');
       process.exit(2);
     }
@@ -112,34 +130,37 @@ function detectNode(root) {
   const deps = { ...pkg.dependencies, ...pkg.devDependencies };
   const find = (c) => c.find((s) => scripts[s]);
   const plain = (s, tool) => new RegExp(`^\\s*${tool}(\\s+run)?\\s*$`).test(scripts[s]);
+  const pm = packageManager(root, pkg);
+  const script = (s) => pm === "npm" ? { adapter: "npm-script", with: { script: s } } : { shell: `${pm} run ${s}` };
+  const installed = !existsSync(path.join(root, ".pnp.cjs"));
   const jobs = {};
   const fast = [];
   const slow = [];
   const tc = find(["type-check", "typecheck", "tsc"]);
   if (tc) {
-    jobs["type-check"] = /^\s*tsc(\s+--noEmit)?\s*$/.test(scripts[tc]) && deps.typescript ? { adapter: "tsc", inputs: CODE_INPUTS } : { adapter: "npm-script", with: { script: tc }, inputs: CODE_INPUTS };
+    jobs["type-check"] = /^\s*tsc(\s+--noEmit)?\s*$/.test(scripts[tc]) && deps.typescript && installed ? { adapter: "tsc", inputs: CODE_INPUTS } : { ...script(tc), inputs: CODE_INPUTS };
     fast.push("type-check");
   }
   const lint = find(["lint"]);
   if (lint) {
-    jobs.lint = deps.eslint && /^\s*eslint\b/.test(scripts[lint]) ? { run: ["npm", "run", lint], inputs: CODE_INPUTS, changed: { run: ["npx", "eslint", "{files}"], match: JS_FILES } } : { adapter: "npm-script", with: { script: lint }, inputs: CODE_INPUTS };
+    jobs.lint = deps.eslint && /^\s*eslint\b/.test(scripts[lint]) ? pm === "npm" ? { run: ["npm", "run", lint], inputs: CODE_INPUTS, changed: { run: ["npx", "eslint", "{files}"], match: JS_FILES } } : { ...script(lint), inputs: CODE_INPUTS, changed: { shell: `${EXEC[pm]} eslint {files}`, match: JS_FILES } } : { ...script(lint), inputs: CODE_INPUTS };
     fast.push("lint");
   }
   const test = find(["test", "test:unit"]);
   if (test) {
-    if (deps.vitest && plain(test, "vitest")) jobs.test = { adapter: "vitest", inputs: BUILD_INPUTS, changed: true };
-    else if (deps.jest && plain(test, "jest")) jobs.test = { adapter: "jest", inputs: BUILD_INPUTS, changed: true };
-    else jobs.test = { adapter: "npm-script", with: { script: test }, inputs: BUILD_INPUTS };
+    if (deps.vitest && installed && plain(test, "vitest")) jobs.test = { adapter: "vitest", inputs: BUILD_INPUTS, changed: true };
+    else if (deps.jest && installed && plain(test, "jest")) jobs.test = { adapter: "jest", inputs: BUILD_INPUTS, changed: true };
+    else jobs.test = { ...script(test), inputs: BUILD_INPUTS };
     fast.push("test");
   }
   for (const [name, s] of [["component", "test:component"], ["integration", "test:integration"]]) {
     if (scripts[s]) {
-      jobs[name] = { adapter: "npm-script", with: { script: s }, inputs: BUILD_INPUTS };
+      jobs[name] = { ...script(s), inputs: BUILD_INPUTS };
       slow.push(name);
     }
   }
   if (scripts.build) {
-    jobs.build = { adapter: "npm-script", with: { script: "build" }, inputs: BUILD_INPUTS, timeout: "30m" };
+    jobs.build = { ...script("build"), inputs: BUILD_INPUTS, timeout: "30m" };
     slow.push("build");
   }
   if (!fast.length && !slow.length) return null;
@@ -169,6 +190,38 @@ function detectPython(root) {
   }
   return fast.length ? { jobs, fast, slow: [] } : null;
 }
+function detectGo(root) {
+  if (!existsSync(path.join(root, "go.mod"))) return null;
+  return { jobs: {
+    vet: { run: ["go", "vet", "./..."], inputs: CODE_INPUTS },
+    test: { run: ["go", "test", "./..."], inputs: BUILD_INPUTS },
+    build: { run: ["go", "build", "./..."], inputs: BUILD_INPUTS }
+  }, fast: ["vet", "test"], slow: ["build"] };
+}
+function detectRust(root) {
+  if (!existsSync(path.join(root, "Cargo.toml"))) return null;
+  return { jobs: {
+    test: { run: ["cargo", "test", "--workspace"], inputs: BUILD_INPUTS, timeout: "30m" },
+    build: { run: ["cargo", "build", "--workspace"], inputs: BUILD_INPUTS, timeout: "30m" }
+  }, fast: ["test"], slow: ["build"] };
+}
+function detectJava(root) {
+  const has = (f) => existsSync(path.join(root, f));
+  const program = (wrapper, ext, name) => !has(wrapper) ? name : process.platform === "win32" ? `${wrapper}${ext}` : `./${wrapper}`;
+  const jobs = (test, build) => ({ jobs: {
+    test: { shell: test, inputs: BUILD_INPUTS, timeout: "30m" },
+    build: { shell: build, inputs: BUILD_INPUTS, timeout: "30m" }
+  }, fast: ["test"], slow: ["build"] });
+  if (has("pom.xml")) {
+    const mvn = program("mvnw", ".cmd", "mvn");
+    return jobs(`${mvn} -B test`, `${mvn} -B package -DskipTests`);
+  }
+  if (has("build.gradle") || has("build.gradle.kts")) {
+    const gradle = program("gradlew", ".bat", "gradle");
+    return jobs(`${gradle} test`, `${gradle} assemble`);
+  }
+  return null;
+}
 function detectDotnet(root) {
   const has = (dir) => existsSync(dir) && readdirSync(dir, { withFileTypes: true }).some((e) => e.isFile() && /\.(sln|slnx|csproj|fsproj|vbproj)$/i.test(e.name));
   const dirs = [root];
@@ -186,7 +239,7 @@ function detectDotnet(root) {
 }
 function detectYaml(root) {
   const found = [];
-  for (const [stack, detect] of [["node", detectNode], ["py", detectPython], ["dotnet", detectDotnet]]) {
+  for (const [stack, detect] of [["node", detectNode], ["py", detectPython], ["go", detectGo], ["rust", detectRust], ["java", detectJava], ["dotnet", detectDotnet]]) {
     const d = detect(root);
     if (d) found.push([stack, d]);
   }
@@ -223,7 +276,7 @@ function initYaml(root, args) {
   } else {
     const d = detectYaml(root);
     if (!d) {
-      console.error("No package.json scripts, pyproject.toml / requirements.txt or .NET solution found. Write quietloop.yml by hand; see docs/config.md.");
+      console.error("No package.json scripts, pyproject.toml / requirements.txt, go.mod, Cargo.toml, pom.xml, Gradle build or .NET solution found. Write quietloop.yml by hand; see docs/config.md.");
       process.exit(2);
     }
     writeFileSync(file, d.text);
@@ -241,6 +294,7 @@ export {
   CODE_INPUTS,
   BUILD_INPUTS,
   JS_FILES,
+  packageManager,
   detectConfig,
   init,
   detectYaml

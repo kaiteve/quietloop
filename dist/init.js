@@ -7,10 +7,11 @@ import {
   JS_FILES,
   detectConfig,
   detectYaml,
-  init
-} from "./chunks/chunk-FIHYJUNN.js";
+  init,
+  packageManager
+} from "./chunks/chunk-6MPA4RVG.js";
 import "./chunks/chunk-L22OLKFO.js";
-import "./chunks/chunk-RHXU3MRD.js";
+import "./chunks/chunk-XYOTMGUL.js";
 import "./chunks/chunk-6TMKYSPT.js";
 import "./chunks/chunk-TXCGJIJR.js";
 import "./chunks/chunk-OAWGDWU3.js";
@@ -21,5 +22,6 @@ export {
   JS_FILES,
   detectConfig,
   detectYaml,
-  init
+  init,
+  packageManager
 };

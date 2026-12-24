@@ -29,7 +29,8 @@ import { matcher } from "./glob.js";
 import { compareCounts } from "./narrowed.js";
 import { changedTests, failedIn, named } from "./flaky.js";
 import { atCommit } from "./before.js";
-import type { GuardConfig, Job, Narrowed, Project, State, TamperFinding, TestCounts } from "./types.js";
+import { dropPass, keepPass, passOn } from "./passes.js";
+import type { GuardConfig, Job, Narrowed, Pass, Project, State, TamperFinding, TestCounts } from "./types.js";
 
 export { globToRegExp, matcher } from "./glob.js";
 
@@ -50,6 +51,14 @@ export function repoRoot(cwd?: string): string {
   return git(["rev-parse", "--show-toplevel"], cwd ? { cwd } : {}).trim();
 }
 
+const indexPaths = new Map<string, string>();
+/** Where the repo's index is. It doesn't move while a command runs, so git is asked once. */
+function indexPath(root: string): string {
+  let p = indexPaths.get(root);
+  if (!p) indexPaths.set(root, p = path.resolve(root, git(["rev-parse", "--git-path", "index"], { cwd: root }).trim()));
+  return p;
+}
+
 export interface Snapshot { tree: string; files: Map<string, string> }
 
 /**
@@ -58,7 +67,7 @@ export interface Snapshot { tree: string; files: Map<string, string> }
  */
 export function snapshot(root: string): Snapshot {
   const tmpIndex = path.join(tmpdir(), `quietloop-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}.index`);
-  const realIndex = path.resolve(root, git(["rev-parse", "--git-path", "index"], { cwd: root }).trim());
+  const realIndex = indexPath(root);
   try {
     if (existsSync(realIndex)) {
       copyFileSync(realIndex, tmpIndex); // speeds up add -A: git reuses the stat data of unchanged files
@@ -111,7 +120,7 @@ const USER_FRAME = /^\s+at\s.*:\d+:\d+\)?\s*$/;
 const isUserFrame = (l: string) => USER_FRAME.test(l) && !/node_modules|node:internal|\(<anonymous>\)/.test(l);
 const WITH_FRAME = /AssertionError|Error:|expected .* to /i;
 // A line that names a location or a failing test is its own problem and is never collapsed into "similar" lines.
-const NAMES_LOCATION = /[\\/]|\.(?:[cm]?[jt]sx?|py)\b|\(\d+,\d+\)|^\s*\d+:\d+\s|\bFAIL(?:ED)?\b|[×✗]|^\s*Failed\s|\berror (?:CS|VB|FS|MSB|NU|CA)\d+/;
+const NAMES_LOCATION = /[\\/]|\.(?:[cm]?[jt]sx?|py)\b|\(\d+,\d+\)|^\s*\d+:\d+\s|\bFAIL(?:ED)?\b|[×✗]|^\s*Failed\s|^\[ERROR\]\s{2,}\S|\berror (?:CS|VB|FS|MSB|NU|CA)\d+/;
 const collapsible = (l: string) => !NAMES_LOCATION.test(l);
 const similarKey = (l: string) => l.replace(/\d+/g, "#");
 
@@ -615,8 +624,8 @@ export async function check(root: string, opts: CheckOptions, out: (l: string) =
  * Mandatory jobs that passed on inputs that have changed since the run started (a build step that rewrites
  * committed output, or an edit made meanwhile). Their pass is for the old code, never recorded for the new one.
  */
-function movedInputs(root: string, project: Project, run: { json: CheckJson; snap: Snapshot }): { jobs: string[]; files: string } | null {
-  const after = snapshot(root);
+function movedInputs(root: string, project: Project, run: { json: CheckJson; snap: Snapshot; after?: Snapshot }): { jobs: string[]; files: string } | null {
+  const after = run.after ?? snapshot(root);
   if (after.tree === run.snap.tree) return null;
   const jobs = run.json.gates.map((g) => g.name).filter((name) => {
     const job = project.jobs[name];
@@ -662,7 +671,7 @@ interface FailureShow { found?: FailureId[]; name: string; e: Extracted; label?:
 async function runChecks(
   root: string, project: Project, opts: CheckOptions, steps: string[][], names: string[],
   say: (l: string) => void, out: (l: string) => void, shown: { total: number },
-): Promise<{ ok: boolean; json: CheckJson; snap: Snapshot }> {
+): Promise<{ ok: boolean; json: CheckJson; snap: Snapshot; after?: Snapshot }> {
   maybeWeeklyReport();
   const snap = snapshot(root);
   const state = loadState(root);
@@ -693,7 +702,7 @@ async function runChecks(
   const results: GateResult[] = [];
   let gateShown = 0;
   const plans = new Map<string, JobPlan>(names.map((n) => [n, planJob(root, project, project.jobs[n], snap, changed, state)]));
-  const unseen = [...plans.values()].filter((p) => p.uncommittedOnly && state.passed[p.job.name] !== p.fullKey).map((p) => p.job.name);
+  const unseen = [...plans.values()].filter((p) => p.uncommittedOnly && !passOn(state, p.job.name, p.fullKey)).map((p) => p.job.name);
   if (unseen.length) say(`NOTE: ${unseen.join(", ")}: no full pass and no main branch to compare with, so only uncommitted changes were looked at. Run quietloop full once.`);
 
   type Extra = Partial<GateResult> & { logChars?: number; savedSecs?: number; savedChars?: number; shownChars?: number };
@@ -722,15 +731,21 @@ async function runChecks(
   for (let i = 1; i < steps.length; i++) for (const n of steps[i]) for (const prev of steps[i - 1]) if (prev !== n) deps.get(n)!.add(prev);
 
   const flakyJobs: string[] = [];
+  const clean: Array<Pass & { job: Job; slot: string }> = [];
   const stuck: Stuck[] = [];
   const runJob = async (name: string, attempt: number, signal: AbortSignal): Promise<JobOutcome & { retryable?: boolean }> => {
     const plan = plans.get(name)!;
     const job = plan.job;
     const last = state.last[name] ?? { secs: 0, logChars: 0 };
-    const cachedFull = !opts.force && state.passed[name] === plan.fullKey;
-    const cachedSlot = !opts.force && plan.key !== undefined && state.passed[plan.slot] === plan.key;
+    const cachedFull = !opts.force && passOn(state, name, plan.fullKey);
+    const cachedSlot = !opts.force && plan.key !== undefined && passOn(state, plan.slot, plan.key);
     if (attempt === 1 && (cachedFull || cachedSlot || plan.noChanges)) {
-      if (cachedFull) (state.fullPass ??= {})[name] = { tree: snap.tree, setup: plan.setup };
+      if (cachedFull) {
+        // An earlier pass is the current one again, with the evidence it was recorded with.
+        if (state.passed[name] !== plan.fullKey && cachedFull.proof) (state.proof ??= {})[name] = cachedFull.proof;
+        state.passed[name] = plan.fullKey;
+        (state.fullPass ??= {})[name] = { tree: snap.tree, setup: plan.setup };
+      }
       const why = cachedFull || cachedSlot ? "passed on this exact code" : "no related changes";
       const line = `  ${name.padEnd(pad)}  SKIP (${why})`;
       say(line);
@@ -769,6 +784,7 @@ async function runChecks(
       if (mine.length) {
         // Stays recorded as failed on this code, so running it again does not turn it green.
         delete state.passed[plan.slot];
+        dropPass(state, plan.slot, plan.key);
         if (!plan.slot.includes("@")) delete state.fullPass?.[name];
         state.red = { tree: snap.tree, jobs: [...new Set([...(state.red?.tree === snap.tree ? state.red.jobs : []), name])] };
         saveState(root, state);
@@ -780,7 +796,7 @@ async function runChecks(
         return { status: "failed", detail: "flaky test changed on this branch", retryable: false };
       }
       // A flaky pass is not cached: only a clean pass may be skipped next time.
-      if (flaky) delete state.passed[plan.slot];
+      if (flaky) { delete state.passed[plan.slot]; dropPass(state, plan.slot, plan.key); }
       else {
         state.passed[plan.slot] = plan.key;
         if (!plan.slot.includes("@")) (state.fullPass ??= {})[name] = { tree: snap.tree, setup: plan.setup };
@@ -789,6 +805,7 @@ async function runChecks(
       // Evidence for `quietloop receipt`: when this full check last passed on these exact inputs.
       const narrowed = tests && !plan.slot.includes("@") ? compareCounts(root, state, name, tests, plan.command, findBase(root).commit, snap.tree) : undefined;
       if (!plan.slot.includes("@")) (state.proof ??= {})[name] = { key: plan.key, at: new Date().toISOString(), secs, flaky: flaky || undefined, cmd: plan.command, exit: r!.code, output: r!.output, tests, tool: plan.tool, narrowed };
+      if (!flaky) clean.push({ job, slot: plan.slot, key: plan.key, at: new Date().toISOString(), ...(plan.slot.includes("@") ? {} : { proof: state.proof![name] }) });
       delete state.failed[plan.slot];
       delete state.failedIn?.[plan.slot];
       if (state.red?.tree === snap.tree) {
@@ -809,7 +826,7 @@ async function runChecks(
       journal.write({ type: "job-result", job: name, secs, tests, log: rel, optional: job.optional });
       return { status: "succeeded" };
     }
-    if (plan.key) { delete state.passed[plan.slot]; state.failed[plan.slot] = plan.key; }
+    if (plan.key) { delete state.passed[plan.slot]; dropPass(state, plan.slot, plan.key); state.failed[plan.slot] = plan.key; }
     if (!plan.slot.includes("@")) delete state.fullPass?.[name];
     if (!job.optional) state.red = { tree: snap.tree, jobs: [...new Set([...(state.red?.tree === snap.tree ? state.red.jobs : []), name])] };
     if (plan.key && r) (state.failedIn ??= {})[plan.slot] = { key: plan.key, where: failedIn(x.parsed, extractErrors(r.log, ALL_LINES).lines) };
@@ -854,6 +871,18 @@ async function runChecks(
     signal: opts.signal,
     onEvent: (e) => journal.write(e.type === "job" ? { type: "job", job: e.job, state: e.state, attempt: e.attempt, reason: e.reason } : { type: "run-state", state: e.state }),
   });
+  // Remembered for later only when the job's inputs are the same after the run: an edit made meanwhile may be what
+  // passed, and this pass would vouch for the code from before it.
+  const after = clean.length ? snapshot(root) : undefined;
+  for (const { job, slot, ...pass } of clean) {
+    if (after!.tree === snap.tree || jobKey(root, project, job, after!).key === plans.get(job.name)!.fullKey) keepPass(state, slot, pass);
+    else {
+      dropPass(state, slot, pass.key);
+      // Nor is it the latest pass, or what --changed compares with: undoing the edit would then be a skip.
+      if (state.passed[slot] === pass.key) delete state.passed[slot];
+      if (!slot.includes("@") && state.fullPass?.[job.name]?.tree === snap.tree) delete state.fullPass[job.name];
+    }
+  }
   saveState(root, state);
 
   for (const f of failures) {
@@ -887,7 +916,9 @@ async function runChecks(
   try {
     tamper = guard(root, settings);
     const listed = new Set(tamper.map((f) => `${f.id}|${f.file}`));
-    if (since.ref !== "HEAD") committed = guard(root, settings, since.commit).filter((f) => !listed.has(`${f.id}|${f.file}`));
+    // At HEAD the second scan would repeat the first, unless a job committed something meanwhile.
+    const same = since.atHead && git(["rev-parse", "HEAD"], { cwd: root }).trim() === since.commit;
+    if (since.ref !== "HEAD" && !same) committed = guard(root, settings, since.commit).filter((f) => !listed.has(`${f.id}|${f.file}`));
   } catch { /* the guard never fails a run by itself */ }
   const list = (found: TamperFinding[]): void => {
     for (const f of found.slice(0, 10)) say(`  ${formatFinding(f)}`);
@@ -948,7 +979,7 @@ async function runChecks(
   record({ kind: "run", repo, profile: json.profile, mode, forced: opts.force, result, shownChars: Math.max(0, shown.total - gateShown) });
   track({ kind: "run", result, pass: tot.pass, fail: tot.fail, skip: tot.skip, secsRun: tot.secsRun, secsSaved: tot.secsSaved, rawChars: tot.rawChars, shownChars: shown.total });
   flushInBackground();
-  return { ok, json, snap };
+  return { ok, json, snap, after };
 }
 
 /** The MCP server asks for the machine-readable result through a file (QUIETLOOP_RESULT_FILE), so one run gives both the text and the data. */
@@ -1002,7 +1033,7 @@ export function why(root: string, args: string[]): void {
   for (const e of parts.env) console.log(`  env file: ${e.file} → ${e.hash}`);
   for (const v of parts.envVars ?? []) console.log(`  env var:  ${v.name} → ${v.hash} (hash of the value; the value is never shown)`);
   for (const k of parts.keyCommands) console.log(`  key cmd:  ${typeof k.command === "string" ? k.command : JSON.stringify(k.command)} → ${k.output.slice(0, 60)}`);
-  console.log(state.passed?.[name] === key ? "  status:   passed on these exact inputs, so it will be skipped" : "  status:   not passed on these inputs, so it will run");
+  console.log(passOn(state, name, key) ? "  status:   passed on these exact inputs, so it will be skipped" : "  status:   not passed on these inputs, so it will run");
 }
 
 // Files a reviewer never needs line by line: prose, lockfiles, snapshots, minified/generated output.
@@ -1016,10 +1047,10 @@ export function reviewScope(root: string, args: string[]): void {
   const project = loadProject(root);
   const bi = args.indexOf("--base");
   const base = bi >= 0 ? git(["merge-base", args[bi + 1], "HEAD"], { cwd: root }).trim() : "HEAD";
-  const tracked = git(["diff", "--name-only", base], { cwd: root }).split(/\r?\n/).filter(Boolean);
-  const untracked = git(["ls-files", "--others", "--exclude-standard"], { cwd: root }).split(/\r?\n/).filter(Boolean);
-  const files = [...new Set([...tracked, ...untracked])];
+  // The snapshot's tree holds the untracked files too, so one diff covers everything.
   const tree = treeHash(root);
+  // Without rename detection: a file moved out of a risky folder is listed under its old name too.
+  const files = git(["diff", "--name-only", "--no-renames", "-z", base, tree, "--"], { cwd: root }).split("\0").filter(Boolean);
   const state = loadState(root);
   const reviewKey = `${tree}:${base}`;
 
@@ -1029,10 +1060,7 @@ export function reviewScope(root: string, args: string[]): void {
   if (state.reviewed === reviewKey) { record({ kind: "review", repo, outcome: "already" }); track(reviewEvent("already")); console.log(`REVIEW: already done for this exact code (tree ${tree.slice(0, 8)})`); return; }
 
   const noise = files.filter(isReviewNoise);
-  let diff = git(["diff", "-U1", base, "--", ".", ...REVIEW_NOISE.map((g) => ":(exclude,glob)" + g)], { cwd: root });
-  for (const f of untracked.filter((u) => !isReviewNoise(u))) {
-    diff += git(["diff", "--no-index", "--", "/dev/null", f], { cwd: root, allowFail: true });
-  }
+  const diff = git(["diff", "-U1", base, tree, "--", ".", ...REVIEW_NOISE.map((g) => ":(exclude,glob)" + g)], { cwd: root });
   const diffPath = path.join(stateDir(root), "review.diff");
   writeFileSync(diffPath, diff);
 

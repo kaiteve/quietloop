@@ -28,7 +28,7 @@ export function guardSettings(root: string, commit: string, env: NodeJS.ProcessE
 export const blocks = (settings: GuardConfig[]): boolean => settings.some((g) => g.block);
 
 /** The commit a change is compared with: the branch it comes from, the commit, and how to name it in output. */
-export interface GuardBase { ref: string; commit: string; label: string }
+export interface GuardBase { ref: string; commit: string; label: string; /** `commit` is HEAD itself: nothing is committed since. */ atHead?: boolean }
 
 function git(root: string, args: string[]): string | null {
   const r = spawnSync("git", args, { cwd: root, encoding: "utf8" });
@@ -45,7 +45,7 @@ function nearest(root: string, refs: string[]): GuardBase | null {
     const ref = full.replace(/^refs\/(remotes|heads)\//, "");
     if (!best || ahead < best.ahead) best = { ref, commit, label: `${ref} (${commit.slice(0, 8)})`, ahead };
   }
-  return best && { ref: best.ref, commit: best.commit, label: best.label };
+  return best && { ref: best.ref, commit: best.commit, label: best.label, ...(best.ahead === 0 ? { atHead: true } : {}) };
 }
 
 /** The base someone asked for by name; null when it isn't in this clone. */
@@ -54,15 +54,22 @@ export function namedBase(root: string, ref: string): GuardBase | null {
   return commit ? { ref, commit, label: ref } : null;
 }
 
+const REMOTE = ["refs/remotes/origin/main", "refs/remotes/origin/master"];
+const LOCAL = ["refs/heads/main", "refs/heads/master"];
+
 /**
  * What to compare with when no base is given: where the work left the remote's main branch, else the local one, else
  * HEAD. The branch's own upstream is not used: pushing would hide the change.
  */
 export function findBase(root: string): GuardBase {
-  const remoteHead = git(root, ["symbolic-ref", "-q", "refs/remotes/origin/HEAD"]);
-  const remote = (remoteHead && nearest(root, [remoteHead])) || nearest(root, ["refs/remotes/origin/main", "refs/remotes/origin/master"]);
+  // Which of them exist, in one process: most repos have only one or two.
+  const refs = new Map((git(root, ["for-each-ref", "--format=%(refname) %(symref)", "refs/remotes/origin/HEAD", ...REMOTE, ...LOCAL]) ?? "")
+    .split("\n").map((l) => l.split(" ") as [string, string]));
+  const there = (names: string[]): string[] => names.filter((r) => refs.has(r));
+  const remoteHead = refs.get("refs/remotes/origin/HEAD");
+  const remote = (remoteHead && nearest(root, [remoteHead])) || nearest(root, there(REMOTE));
   if (remote) return remote;
-  const local = nearest(root, ["refs/heads/main", "refs/heads/master"]);
-  if (local && local.commit !== git(root, ["rev-parse", "HEAD"])) return local;
+  const local = nearest(root, there(LOCAL));
+  if (local && !local.atHead) return local;
   return { ref: "HEAD", commit: "HEAD", label: "HEAD (uncommitted changes only)" };
 }

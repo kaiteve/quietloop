@@ -335,7 +335,7 @@ test("cache: edit inside inputs, new untracked file, deleted file re-run; edit o
     assert.equal(outcome(dir), "pass", "edit inside inputs");
     writeFileSync(path.join(dir, "src/new.js"), "x\n");
     assert.equal(outcome(dir), "pass", "new untracked file");
-    rmSync(path.join(dir, "src/new.js"));
+    rmSync(path.join(dir, "src/a.js")); // removing new.js would only bring back code that already passed
     assert.equal(outcome(dir), "pass", "deleted file");
     appendFileSync(path.join(dir, "README.md"), "more\n");
     assert.equal(outcome(dir), "skip", "outside inputs: by design a skip, and `quietloop why` says what the key covers");

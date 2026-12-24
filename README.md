@@ -60,7 +60,7 @@ You need **git** and **Node.js 22 or later**. Node runs quietloop itself; your p
 ```bash
 npm install -g quietloop       # or run it without installing: npx quietloop
 cd your-repo
-quietloop init --yaml          # write quietloop.yml (Node, Python and .NET are detected)
+quietloop init --yaml          # write quietloop.yml (Node, Python, Go, Rust, Java and .NET are detected)
 quietloop                      # run the quick checks
 quietloop full                 # run everything before you commit
 quietloop receipt              # print the evidence for your pull request
@@ -92,23 +92,24 @@ quietloop hooks install        # Claude Code without the plugin: checks when a t
 
 | Project | Setup | Results read from |
 |---|---|---|
-| JavaScript and TypeScript | Detected by `quietloop init` | tsc, Vitest, Jest, Playwright reports |
+| JavaScript and TypeScript | Detected by `quietloop init` (npm, pnpm, yarn, bun) | tsc, Vitest, Jest, Playwright reports |
 | Python | Detected by `quietloop init` (ruff, mypy, pytest) | pytest JUnit report |
 | .NET | Detected by `quietloop init` (`dotnet test`, `dotnet build`) | Test report and build errors |
-| Go, Rust, Java and others | Write a short `quietloop.yml` | Exit code, or JUnit XML with the `junit` adapter |
+| Go, Rust, Java (Maven, Gradle) | Detected by `quietloop init` | Exit code, or JUnit XML with the `junit` adapter |
+| Others | Write a short `quietloop.yml` | Exit code, or JUnit XML with the `junit` adapter |
 
 For a project `init` does not detect, list the commands you already use:
 
 ```yaml
 version: 1
 jobs:
-  vet:
-    run: [go, vet, ./...]
+  lint:
+    run: [make, lint]
   test:
-    run: [go, test, ./...]
+    run: [make, test]
 workflows:
-  quick: [[vet, test]]
-  full: [[vet, test]]
+  quick: [[lint, test]]
+  full: [[lint, test]]
 ```
 
 Run `quietloop validate` to check it. Repositories with more than one stack are supported.
@@ -130,7 +131,7 @@ AI coding agents verify their work by running the same checks a developer would.
 - **Validated before running.** The whole configuration is checked with a strict schema first: unknown keys, cycles, missing jobs and paths outside the repository are all reported at once.
 - **No shell by default.** Jobs given as a program and its arguments run directly, so quoting, `$(...)` and `;` in arguments are never interpreted.
 - **Tool adapters** for TypeScript, Vitest, Jest, Playwright Test, npm scripts, builds and any tool that writes JUnit XML (pytest, .NET and more). Results come from the tool's own report.
-- **Node, Python and .NET projects, and mixed repositories.** `quietloop init` recognises `package.json`, `pyproject.toml` (ruff, mypy, pytest) and .NET solutions and projects (`dotnet test`, `dotnet build`), and prefixes job names when a repository has more than one stack.
+- **Many stacks, and mixed repositories.** `quietloop init` recognises `package.json` (and whether the repository uses npm, pnpm, yarn or bun), `pyproject.toml` (ruff, mypy, pytest), Go, Rust, Java (Maven or Gradle, with the wrapper when there is one) and .NET solutions and projects (`dotnet test`, `dotnet build`). `quietloop init --yaml` prefixes job names when a repository has more than one stack.
 - **Changed-files mode** for fast iteration: lint and test only what the changed files touch.
 - **Reliable execution.** Per-job timeouts and cancellation stop the whole process tree; a second run in the same repository waits for the first; every run is journaled, and a run whose process died is reported as interrupted.
 
@@ -482,7 +483,7 @@ CI log text is untrusted input (it can contain anything a job printed), so treat
 | `quietloop run <workflow\|job>...` | The same, with an explicit verb |
 | `quietloop why <job>` | Explain a job's cache key and whether it will be skipped |
 | `quietloop status [<run-id>]` · `quietloop runs` | Inspect one run · list recent runs |
-| `quietloop init [--yaml] [--agents] [--force]` | Create a configuration from `package.json`, `pyproject.toml` or a .NET solution |
+| `quietloop init [--yaml] [--agents] [--force]` | Create a configuration from `package.json`, `pyproject.toml`, or a Go, Rust, Java or .NET project |
 | `quietloop validate` · `quietloop workflows` · `quietloop detect` | Validate the configuration · list workflows and jobs · show what quietloop finds in the repository |
 | `quietloop policy [show\|pin\|unpin]` | Show or pin the check policy |
 | `quietloop guard [--base <ref>] [--json]` | List possible test or check tampering |
