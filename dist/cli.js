@@ -8,28 +8,28 @@ import {
 } from "./chunks/chunk-LSUCZEXF.js";
 import {
   setupCommand
-} from "./chunks/chunk-774CVVUR.js";
+} from "./chunks/chunk-2PWD3CUH.js";
 import {
   serve
 } from "./chunks/chunk-R6ZM6PR3.js";
 import "./chunks/chunk-ZNSBJBMG.js";
 import {
   init
-} from "./chunks/chunk-FIHYJUNN.js";
+} from "./chunks/chunk-2PRCPWVR.js";
 import {
   logCommand
-} from "./chunks/chunk-K3GLWZ4V.js";
+} from "./chunks/chunk-KESEJYJN.js";
 import {
   digestCommand
-} from "./chunks/chunk-S3ZAIO4Q.js";
+} from "./chunks/chunk-OXDMUFFT.js";
 import "./chunks/chunk-43AC7OA2.js";
 import {
   doctorCommand
-} from "./chunks/chunk-CVXZBXQK.js";
+} from "./chunks/chunk-7MYRCF5Q.js";
 import {
   pluginNotice,
   stepsAside
-} from "./chunks/chunk-ZQZBX5MP.js";
+} from "./chunks/chunk-IRV2BQAA.js";
 import {
   claudeDir,
   defaultSettingsPath,
@@ -41,20 +41,20 @@ import {
   stop,
   turnStart,
   uninstallHooks
-} from "./chunks/chunk-KUM3T64Y.js";
+} from "./chunks/chunk-O42WGDV7.js";
 import "./chunks/chunk-GE32TSFX.js";
 import "./chunks/chunk-L22OLKFO.js";
 import {
   blockedCommand
-} from "./chunks/chunk-H65CTF2J.js";
+} from "./chunks/chunk-WQOBKOLL.js";
 import {
   ciCommand
-} from "./chunks/chunk-IMUAIA2Y.js";
+} from "./chunks/chunk-ATH4EYCJ.js";
 import {
   importCommand,
   receiptCommand,
   verifyReceiptCommand
-} from "./chunks/chunk-IDCNKG5L.js";
+} from "./chunks/chunk-3KVDXCBZ.js";
 import {
   detectCommand,
   policyCommand,
@@ -62,7 +62,7 @@ import {
   statusCommand,
   validateCommand,
   workflowsCommand
-} from "./chunks/chunk-XLFFXPQR.js";
+} from "./chunks/chunk-4VUPYG5Z.js";
 import "./chunks/chunk-LFROZSSF.js";
 import {
   guardCommand,
@@ -71,12 +71,12 @@ import {
   reviewScope,
   runGates,
   why
-} from "./chunks/chunk-55CW74MD.js";
+} from "./chunks/chunk-T6FXAGO4.js";
 import "./chunks/chunk-PX63UOLH.js";
 import "./chunks/chunk-FGELQRV4.js";
 import "./chunks/chunk-JDEINALN.js";
-import "./chunks/chunk-3TZDCF3L.js";
-import "./chunks/chunk-J5YB7Q3S.js";
+import "./chunks/chunk-7WDTFZK7.js";
+import "./chunks/chunk-XQTJFSLU.js";
 import {
   flush,
   setTelemetry,
@@ -94,7 +94,7 @@ import {
 import "./chunks/chunk-LBZMZIKI.js";
 import "./chunks/chunk-LECBQA6E.js";
 import "./chunks/chunk-GILCV23U.js";
-import "./chunks/chunk-RHXU3MRD.js";
+import "./chunks/chunk-XYOTMGUL.js";
 import "./chunks/chunk-6TMKYSPT.js";
 import "./chunks/chunk-TXCGJIJR.js";
 import "./chunks/chunk-OK2GIF3Z.js";

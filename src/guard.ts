@@ -12,7 +12,7 @@
 // Findings are evidence for a person to judge, not proof of bad intent: a test can be deleted for good reason.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { closeSync, lstatSync, openSync, readFileSync, readSync } from "node:fs";
 import path from "node:path";
 import { matcher } from "./gate.js";
 import { findBase, guardSettings, namedBase } from "./guard-base.js";
@@ -199,6 +199,31 @@ function hiddenText(root: string, diff: string): string[] {
   });
 }
 
+/** The most of one untracked file that is scanned. */
+const MAX_SCAN = 256 * 1024 * 1024;
+
+/**
+ * An untracked file as a diff in which every line is new, or null for one that isn't text (by the same rule as
+ * hiddenText). Read here and not through `git diff --no-index`, which takes a process per file.
+ */
+function newFile(root: string, file: string): FileDiff | null {
+  let bytes: Buffer;
+  try {
+    const full = path.join(root, file);
+    const stat = lstatSync(full);
+    if (!stat.isFile()) return null; // a link, or a repo inside this one
+    if (stat.size <= MAX_SCAN) bytes = readFileSync(full);
+    else {
+      const fd = openSync(full, "r");
+      try { bytes = Buffer.alloc(MAX_SCAN); bytes = bytes.subarray(0, readSync(fd, bytes, 0, MAX_SCAN, 0)); } finally { closeSync(fd); }
+    }
+  } catch { return null; }
+  if (!CODE_OR_CONFIG.test(file) && bytes.subarray(0, 8000).includes(0)) return null;
+  const lines = bytes.toString("utf8").split(/\r?\n/);
+  if (lines.at(-1) === "") lines.pop();
+  return { added: lines.map((text, i) => ({ text, line: i + 1 })), removed: [] };
+}
+
 /**
  * Whether a rename takes a file out of the tests that `globs` describe. Everything in test/ matches a folder glob,
  * so there a file that is no longer code, or lost a test's name (b.test.js -> b-old.js), counts too.
@@ -237,12 +262,12 @@ export function guard(root: string, settings: GuardConfig[], base = "HEAD"): Tam
   let diff = git(root, [...diffArgs, base], true);
   const hidden = hiddenText(root, diff);
   for (let i = 0; i < hidden.length; i += 50) diff += git(root, [...diffArgs, "--text", base, "--", ...hidden.slice(i, i + 50)], true);
-  const untracked = git(root, ["ls-files", "--others", "--exclude-standard"], true).split(/\r?\n/).filter(Boolean);
-  for (const f of untracked) {
-    const one = git(root, [...diffArgs, "--no-index", "--", "/dev/null", f], true);
-    diff += hiddenText(root, one).length ? git(root, [...diffArgs, "--no-index", "--text", "--", "/dev/null", f], true) : one;
+  const files = parseDiff(diff);
+  for (const f of git(root, ["ls-files", "-z", "--others", "--exclude-standard"], true).split("\0").filter(Boolean)) {
+    const added = newFile(root, f);
+    if (added) files.set(f, added);
   }
-  return analyze(parseDiff(diff), deletedTests(root, base, globLists), isTest).filter((f) => !settings.every((g) => allowed(f, g.allow ?? [])));
+  return analyze(files, deletedTests(root, base, globLists), isTest).filter((f) => !settings.every((g) => allowed(f, g.allow ?? [])));
 }
 
 export const formatFinding = (f: TamperFinding): string => `TAMPER ${f.id}: ${f.file}${f.line ? `:${f.line}` : ""}  ${f.detail}`;

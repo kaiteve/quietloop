@@ -50,6 +50,14 @@ export function repoRoot(cwd?: string): string {
   return git(["rev-parse", "--show-toplevel"], cwd ? { cwd } : {}).trim();
 }
 
+const indexPaths = new Map<string, string>();
+/** Where the repo's index is. It doesn't move while a command runs, so git is asked once. */
+function indexPath(root: string): string {
+  let p = indexPaths.get(root);
+  if (!p) indexPaths.set(root, p = path.resolve(root, git(["rev-parse", "--git-path", "index"], { cwd: root }).trim()));
+  return p;
+}
+
 export interface Snapshot { tree: string; files: Map<string, string> }
 
 /**
@@ -58,7 +66,7 @@ export interface Snapshot { tree: string; files: Map<string, string> }
  */
 export function snapshot(root: string): Snapshot {
   const tmpIndex = path.join(tmpdir(), `quietloop-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}.index`);
-  const realIndex = path.resolve(root, git(["rev-parse", "--git-path", "index"], { cwd: root }).trim());
+  const realIndex = indexPath(root);
   try {
     if (existsSync(realIndex)) {
       copyFileSync(realIndex, tmpIndex); // speeds up add -A: git reuses the stat data of unchanged files
@@ -366,8 +374,7 @@ function changesSince(root: string, from: string, snap: Snapshot): Changes | nul
 }
 
 /** Everything the branch changed, committed or not, and what changed since `start` (the finish hook's turn start). */
-function branchChanges(root: string, snap: Snapshot, start: string | undefined): Changes & { uncommittedOnly: boolean } {
-  const base = findBase(root);
+function branchChanges(root: string, snap: Snapshot, base: GuardBase, start: string | undefined): Changes & { uncommittedOnly: boolean } {
   const found = [...new Set([base.commit, start ?? base.commit])].map((c) => changesSince(root, c, snap));
   // No commit to compare with yet: every file is new.
   if (found.every((c) => !c)) return { files: [...snap.files.keys()], gone: [], uncommittedOnly: false };
@@ -686,8 +693,10 @@ async function runChecks(
     return { ok: false, json, snap };
   }
 
+  let main: GuardBase | undefined;
+  const mainBase = () => (main ??= findBase(root));
   let branch: ReturnType<typeof branchChanges> | undefined;
-  const changed = opts.changed ? () => (branch ??= branchChanges(root, snap, opts.guardBase)) : null;
+  const changed = opts.changed ? () => (branch ??= branchChanges(root, snap, mainBase(), opts.guardBase)) : null;
   const pad = Math.max(...names.map((n) => n.length));
   const tot = { pass: 0, fail: 0, skip: 0, secsRun: 0, secsSaved: 0, rawChars: 0, rawBytes: 0 };
   const results: GateResult[] = [];
@@ -711,7 +720,7 @@ async function runChecks(
   const change = () => {
     if (!found) {
       const given = opts.guardBase && namedBase(root, opts.guardBase);
-      const since = given ? { ...given, ref: opts.guardBaseName ?? given.ref } : findBase(root);
+      const since = given ? { ...given, ref: opts.guardBaseName ?? given.ref } : mainBase();
       found = { since, settings: guardSettings(root, since.commit) };
     }
     return found;
@@ -787,7 +796,7 @@ async function runChecks(
       }
       if (flaky && !job.optional) flakyJobs.push(name);
       // Evidence for `quietloop receipt`: when this full check last passed on these exact inputs.
-      const narrowed = tests && !plan.slot.includes("@") ? compareCounts(root, state, name, tests, plan.command, findBase(root).commit, snap.tree) : undefined;
+      const narrowed = tests && !plan.slot.includes("@") ? compareCounts(root, state, name, tests, plan.command, mainBase().commit, snap.tree) : undefined;
       if (!plan.slot.includes("@")) (state.proof ??= {})[name] = { key: plan.key, at: new Date().toISOString(), secs, flaky: flaky || undefined, cmd: plan.command, exit: r!.code, output: r!.output, tests, tool: plan.tool, narrowed };
       delete state.failed[plan.slot];
       delete state.failedIn?.[plan.slot];
@@ -887,7 +896,7 @@ async function runChecks(
   try {
     tamper = guard(root, settings);
     const listed = new Set(tamper.map((f) => `${f.id}|${f.file}`));
-    if (since.ref !== "HEAD") committed = guard(root, settings, since.commit).filter((f) => !listed.has(`${f.id}|${f.file}`));
+    if (since.ref !== "HEAD" && !since.atHead) committed = guard(root, settings, since.commit).filter((f) => !listed.has(`${f.id}|${f.file}`));
   } catch { /* the guard never fails a run by itself */ }
   const list = (found: TamperFinding[]): void => {
     for (const f of found.slice(0, 10)) say(`  ${formatFinding(f)}`);
@@ -1016,10 +1025,9 @@ export function reviewScope(root: string, args: string[]): void {
   const project = loadProject(root);
   const bi = args.indexOf("--base");
   const base = bi >= 0 ? git(["merge-base", args[bi + 1], "HEAD"], { cwd: root }).trim() : "HEAD";
-  const tracked = git(["diff", "--name-only", base], { cwd: root }).split(/\r?\n/).filter(Boolean);
-  const untracked = git(["ls-files", "--others", "--exclude-standard"], { cwd: root }).split(/\r?\n/).filter(Boolean);
-  const files = [...new Set([...tracked, ...untracked])];
+  // The snapshot's tree holds the untracked files too, so one diff covers everything.
   const tree = treeHash(root);
+  const files = git(["diff", "--name-only", "-z", base, tree], { cwd: root }).split("\0").filter(Boolean);
   const state = loadState(root);
   const reviewKey = `${tree}:${base}`;
 
@@ -1029,10 +1037,7 @@ export function reviewScope(root: string, args: string[]): void {
   if (state.reviewed === reviewKey) { record({ kind: "review", repo, outcome: "already" }); track(reviewEvent("already")); console.log(`REVIEW: already done for this exact code (tree ${tree.slice(0, 8)})`); return; }
 
   const noise = files.filter(isReviewNoise);
-  let diff = git(["diff", "-U1", base, "--", ".", ...REVIEW_NOISE.map((g) => ":(exclude,glob)" + g)], { cwd: root });
-  for (const f of untracked.filter((u) => !isReviewNoise(u))) {
-    diff += git(["diff", "--no-index", "--", "/dev/null", f], { cwd: root, allowFail: true });
-  }
+  const diff = git(["diff", "-U1", base, tree, "--", ".", ...REVIEW_NOISE.map((g) => ":(exclude,glob)" + g)], { cwd: root });
   const diffPath = path.join(stateDir(root), "review.diff");
   writeFileSync(diffPath, diff);
 

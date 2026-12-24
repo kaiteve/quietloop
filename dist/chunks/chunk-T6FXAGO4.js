@@ -18,11 +18,11 @@ import {
   findBase,
   guardSettings,
   namedBase
-} from "./chunk-3TZDCF3L.js";
+} from "./chunk-7WDTFZK7.js";
 import {
   pinStatus,
   workflowFingerprint
-} from "./chunk-J5YB7Q3S.js";
+} from "./chunk-XQTJFSLU.js";
 import {
   flushInBackground,
   track
@@ -44,7 +44,7 @@ import {
 } from "./chunk-GILCV23U.js";
 import {
   loadProject
-} from "./chunk-RHXU3MRD.js";
+} from "./chunk-XYOTMGUL.js";
 import {
   adapterOptions,
   getAdapter
@@ -67,7 +67,7 @@ import {
 // src/guard.ts
 import { execFileSync } from "node:child_process";
 import { createHash as createHash2 } from "node:crypto";
-import { readFileSync as readFileSync2 } from "node:fs";
+import { closeSync, lstatSync, openSync, readFileSync as readFileSync2, readSync } from "node:fs";
 import path2 from "node:path";
 
 // src/gate.ts
@@ -107,9 +107,15 @@ function git(args, opts = {}) {
 function repoRoot(cwd) {
   return git(["rev-parse", "--show-toplevel"], cwd ? { cwd } : {}).trim();
 }
+var indexPaths = /* @__PURE__ */ new Map();
+function indexPath(root) {
+  let p = indexPaths.get(root);
+  if (!p) indexPaths.set(root, p = path.resolve(root, git(["rev-parse", "--git-path", "index"], { cwd: root }).trim()));
+  return p;
+}
 function snapshot(root) {
   const tmpIndex = path.join(tmpdir(), `quietloop-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}.index`);
-  const realIndex = path.resolve(root, git(["rev-parse", "--git-path", "index"], { cwd: root }).trim());
+  const realIndex = indexPath(root);
   try {
     if (existsSync(realIndex)) {
       copyFileSync(realIndex, tmpIndex);
@@ -393,8 +399,7 @@ function changesSince(root, from, snap) {
   const names = r.stdout.split("\0").filter(Boolean);
   return { files: names.filter((f) => snap.files.has(f)), gone: names.filter((f) => !snap.files.has(f)) };
 }
-function branchChanges(root, snap, start) {
-  const base = findBase(root);
+function branchChanges(root, snap, base, start) {
   const found = [.../* @__PURE__ */ new Set([base.commit, start ?? base.commit])].map((c) => changesSince(root, c, snap));
   if (found.every((c) => !c)) return { files: [...snap.files.keys()], gone: [], uncommittedOnly: false };
   const all = (k) => [...new Set(found.flatMap((c) => c?.[k] ?? []))];
@@ -609,8 +614,10 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
     if (opts.json) out(JSON.stringify(json2, null, 2));
     return { ok: false, json: json2, snap };
   }
+  let main;
+  const mainBase = () => main ??= findBase(root);
   let branch;
-  const changed = opts.changed ? () => branch ??= branchChanges(root, snap, opts.guardBase) : null;
+  const changed = opts.changed ? () => branch ??= branchChanges(root, snap, mainBase(), opts.guardBase) : null;
   const pad = Math.max(...names.map((n) => n.length));
   const tot = { pass: 0, fail: 0, skip: 0, secsRun: 0, secsSaved: 0, rawChars: 0, rawBytes: 0 };
   const results = [];
@@ -630,7 +637,7 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
   const change = () => {
     if (!found) {
       const given = opts.guardBase && namedBase(root, opts.guardBase);
-      const since2 = given ? { ...given, ref: opts.guardBaseName ?? given.ref } : findBase(root);
+      const since2 = given ? { ...given, ref: opts.guardBaseName ?? given.ref } : mainBase();
       found = { since: since2, settings: guardSettings(root, since2.commit) };
     }
     return found;
@@ -699,7 +706,7 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
         if (!plan.slot.includes("@")) (state.fullPass ??= {})[name] = { tree: snap.tree, setup: plan.setup };
       }
       if (flaky && !job.optional) flakyJobs.push(name);
-      const narrowed = tests && !plan.slot.includes("@") ? compareCounts(root, state, name, tests, plan.command, findBase(root).commit, snap.tree) : void 0;
+      const narrowed = tests && !plan.slot.includes("@") ? compareCounts(root, state, name, tests, plan.command, mainBase().commit, snap.tree) : void 0;
       if (!plan.slot.includes("@")) (state.proof ??= {})[name] = { key: plan.key, at: (/* @__PURE__ */ new Date()).toISOString(), secs, flaky: flaky || void 0, cmd: plan.command, exit: r.code, output: r.output, tests, tool: plan.tool, narrowed };
       delete state.failed[plan.slot];
       delete state.failedIn?.[plan.slot];
@@ -808,7 +815,7 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
   try {
     tamper = guard(root, settings);
     const listed = new Set(tamper.map((f) => `${f.id}|${f.file}`));
-    if (since.ref !== "HEAD") committed = guard(root, settings, since.commit).filter((f) => !listed.has(`${f.id}|${f.file}`));
+    if (since.ref !== "HEAD" && !since.atHead) committed = guard(root, settings, since.commit).filter((f) => !listed.has(`${f.id}|${f.file}`));
   } catch {
   }
   const list2 = (found2) => {
@@ -942,10 +949,8 @@ function reviewScope(root, args) {
   const project = loadProject(root);
   const bi = args.indexOf("--base");
   const base = bi >= 0 ? git(["merge-base", args[bi + 1], "HEAD"], { cwd: root }).trim() : "HEAD";
-  const tracked = git(["diff", "--name-only", base], { cwd: root }).split(/\r?\n/).filter(Boolean);
-  const untracked = git(["ls-files", "--others", "--exclude-standard"], { cwd: root }).split(/\r?\n/).filter(Boolean);
-  const files = [.../* @__PURE__ */ new Set([...tracked, ...untracked])];
   const tree = treeHash(root);
+  const files = git(["diff", "--name-only", "-z", base, tree], { cwd: root }).split("\0").filter(Boolean);
   const state = loadState(root);
   const reviewKey = `${tree}:${base}`;
   const repo = path.basename(root);
@@ -963,10 +968,7 @@ function reviewScope(root, args) {
     return;
   }
   const noise = files.filter(isReviewNoise);
-  let diff = git(["diff", "-U1", base, "--", ".", ...REVIEW_NOISE.map((g) => ":(exclude,glob)" + g)], { cwd: root });
-  for (const f of untracked.filter((u) => !isReviewNoise(u))) {
-    diff += git(["diff", "--no-index", "--", "/dev/null", f], { cwd: root, allowFail: true });
-  }
+  const diff = git(["diff", "-U1", base, tree, "--", ".", ...REVIEW_NOISE.map((g) => ":(exclude,glob)" + g)], { cwd: root });
   const diffPath = path.join(stateDir(root), "review.diff");
   writeFileSync(diffPath, diff);
   const hits = project.reviewTriggers.length ? files.filter(matcher(project.reviewTriggers)) : [];
@@ -1182,6 +1184,31 @@ function hiddenText(root, diff) {
     }
   });
 }
+var MAX_SCAN = 256 * 1024 * 1024;
+function newFile(root, file) {
+  let bytes;
+  try {
+    const full = path2.join(root, file);
+    const stat = lstatSync(full);
+    if (!stat.isFile()) return null;
+    if (stat.size <= MAX_SCAN) bytes = readFileSync2(full);
+    else {
+      const fd = openSync(full, "r");
+      try {
+        bytes = Buffer.alloc(MAX_SCAN);
+        bytes = bytes.subarray(0, readSync(fd, bytes, 0, MAX_SCAN, 0));
+      } finally {
+        closeSync(fd);
+      }
+    }
+  } catch {
+    return null;
+  }
+  if (!CODE_OR_CONFIG.test(file) && bytes.subarray(0, 8e3).includes(0)) return null;
+  const lines = bytes.toString("utf8").split(/\r?\n/);
+  if (lines.at(-1) === "") lines.pop();
+  return { added: lines.map((text, i) => ({ text, line: i + 1 })), removed: [] };
+}
 function leavesTests(globs) {
   const isTest = matcher(globs);
   const named2 = matcher(globs.filter((g) => g.startsWith("!") || !g.endsWith("/**")));
@@ -1208,12 +1235,12 @@ function guard(root, settings, base = "HEAD") {
   let diff = git2(root, [...diffArgs, base], true);
   const hidden = hiddenText(root, diff);
   for (let i = 0; i < hidden.length; i += 50) diff += git2(root, [...diffArgs, "--text", base, "--", ...hidden.slice(i, i + 50)], true);
-  const untracked = git2(root, ["ls-files", "--others", "--exclude-standard"], true).split(/\r?\n/).filter(Boolean);
-  for (const f of untracked) {
-    const one = git2(root, [...diffArgs, "--no-index", "--", "/dev/null", f], true);
-    diff += hiddenText(root, one).length ? git2(root, [...diffArgs, "--no-index", "--text", "--", "/dev/null", f], true) : one;
+  const files = parseDiff(diff);
+  for (const f of git2(root, ["ls-files", "-z", "--others", "--exclude-standard"], true).split("\0").filter(Boolean)) {
+    const added = newFile(root, f);
+    if (added) files.set(f, added);
   }
-  return analyze(parseDiff(diff), deletedTests(root, base, globLists), isTest).filter((f) => !settings.every((g) => allowed(f, g.allow ?? [])));
+  return analyze(files, deletedTests(root, base, globLists), isTest).filter((f) => !settings.every((g) => allowed(f, g.allow ?? [])));
 }
 var formatFinding = (f) => `TAMPER ${f.id}: ${f.file}${f.line ? `:${f.line}` : ""}  ${f.detail}`;
 function guardCommand(root, args) {
