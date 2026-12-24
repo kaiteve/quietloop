@@ -12,7 +12,18 @@ permissions:
   id-token: write
 
 jobs:
+  # Every CI job, on every system, has to pass on the tagged commit. When GitHub had no free macOS runner,
+  # "Re-run failed jobs" runs those and then publishes.
+  checks:
+    uses: ./.github/workflows/ci.yml
+    # What the jobs in ci.yml ask for: a called workflow can't have more than its caller gives.
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+
   publish:
+    needs: checks
     # Trusted publishing works on GitHub-hosted runners only.
     runs-on: ubuntu-latest
     timeout-minutes: 20

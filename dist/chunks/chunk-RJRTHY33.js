@@ -10,7 +10,7 @@ import {
 import {
   canonical,
   sha256
-} from "./chunk-XYOTMGUL.js";
+} from "./chunk-TEUL3SFK.js";
 
 // src/policy.ts
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";

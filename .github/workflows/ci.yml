@@ -4,6 +4,8 @@ on:
   push:
     branches: [master]
   pull_request:
+  # publish.yml runs these same jobs on the tagged commit before it publishes.
+  workflow_call:
 
 permissions:
   contents: read
