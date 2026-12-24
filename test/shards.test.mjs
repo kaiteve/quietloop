@@ -94,6 +94,24 @@ test("losing tests is seen too when the parts are run one by one", using(FILES, 
   assert.equal(receipt(dir).verdict, "verified-with-findings");
 }));
 
+test("undoing an edit brings the finding back with the earlier passes", using(FILES, (dir) => {
+  ql(dir, "full");
+  write(dir, "count.txt", "9");
+  for (const part of ["suite-1", "suite-2", "suite-3"]) ql(dir, "run", part);
+  write(dir, "count.txt", "30");
+  write(dir, "part.cjs", PART + "\n// edited");
+  ql(dir, "run", "suite-1");
+  write(dir, "count.txt", "9");
+  write(dir, "part.cjs", PART);
+  const found = () => receipt(dir).checks.some((c) => c.narrowed);
+  assert.ok(found());
+  const before = ran(dir).length;
+  assert.equal(ql(dir, "full").status, 0);
+  assert.equal(ran(dir).length, before); // all skipped
+  assert.ok(found());
+  assert.equal(receipt(dir).verdict, "verified-with-findings");
+}));
+
 test("no more parts run at once than parallel says, and other jobs are not held back", async () => {
   let now = 0, most = 0, other = false, otherDuring = false;
   const part = (i) => ({ name: `s-${i}`, deps: [], retries: 0, optional: false, group: { name: "s", limit: 2 }, run: async () => {

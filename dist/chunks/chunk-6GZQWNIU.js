@@ -3,13 +3,13 @@ import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
   olderGlobal
-} from "./chunk-F4J3QCM6.js";
+} from "./chunk-44N5GCJ6.js";
 import {
   defaultSettingsPath,
   installedHookCommands,
   parseHookCommand,
   pluginEnabled
-} from "./chunk-S6TMDTKG.js";
+} from "./chunk-T4GA3KIE.js";
 import {
   VERSION
 } from "./chunk-UWR2MYCX.js";

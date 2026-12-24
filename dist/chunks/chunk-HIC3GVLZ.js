@@ -811,9 +811,14 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
     const sum = (k) => proofs.reduce((n, p) => n + p.tests[k], 0);
     const total = { total: sum("total"), passed: sum("passed"), failed: sum("failed"), skipped: sum("skipped") };
     const narrowed = compareCounts(root, state, of, total, proofs[0].cmd, findBase(root).commit, snap.tree);
-    for (const p of proofs) delete p.narrowed;
+    for (const [i, n] of parts.entries()) {
+      for (const p of [proofs[i], state.proof?.[n], ...(state.passes?.[n] ?? []).map((x) => x.proof)]) {
+        if (p?.key !== keys[i]) continue;
+        delete p.narrowed;
+        if (narrowed && i === 0) p.narrowed = { ...narrowed, of };
+      }
+    }
     if (!narrowed) continue;
-    proofs[0].narrowed = { ...narrowed, of };
     const first = results.find((r) => r.name === parts[0]);
     if (first) first.narrowed = proofs[0].narrowed;
     say(`  NARROWED: ${of} ran ${narrowed.now} test(s) in ${parts.length} parts, ${narrowed.was} before. Command: ${proofs[0].cmd}`);
