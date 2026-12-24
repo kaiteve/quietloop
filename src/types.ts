@@ -29,6 +29,8 @@ export interface Job {
   /** An optional job is run and reported, but its failure does not fail the workflow or the receipt. */
   optional: boolean;
   changed?: ChangedSpec;
+  /** Set on one part of a split job (`shards`): the job it belongs to, and how many parts may run at once. */
+  shard?: { of: string; index: number; count: number; parallel: number };
 }
 
 export interface Workflow {
@@ -63,6 +65,8 @@ export interface Project {
   name: string;
   jobs: Record<string, Job>;
   workflows: Record<string, Workflow>;
+  /** Split jobs: the job's name and the names of its parts. The parts are in `jobs`, the name itself is not. */
+  groups: Record<string, string[]>;
   env: string[];
   /** Commands whose output goes into every cache key (tool versions). A string runs in the shell, an array without one. */
   keyCommands: Array<string | string[]>;
@@ -90,7 +94,7 @@ export interface Proof {
 }
 
 /** Far fewer tests ran than at the last full pass. */
-export interface Narrowed { was: number; now: number; wasCommand: string }
+export interface Narrowed { was: number; now: number; wasCommand: string; /** The split job whose parts were counted together. */ of?: string }
 
 /** A result reported to quietloop from elsewhere (`quietloop import`), not observed by it. */
 export interface Claim {

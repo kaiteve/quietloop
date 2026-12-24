@@ -2,6 +2,9 @@
 import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
+  splitJobs
+} from "./chunk-P7TIDMV6.js";
+import {
   adapterProblems,
   external_exports,
   getAdapter
@@ -7386,6 +7389,7 @@ var GuardSchema = external_exports.object({
 }).strict();
 var HookSchema = external_exports.object({ enabled: external_exports.boolean().optional(), profile: Name.optional(), changed: external_exports.boolean().optional(), redirect: external_exports.boolean().optional() }).strict();
 var EnvVars = external_exports.array(external_exports.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/, "an environment variable name")).max(30);
+var PARALLEL_NEEDS_SHARDS = [(j) => j.parallel === void 0 || j.shards !== void 0, "parallel is only for a job with shards"];
 var LegacyGate = external_exports.union([
   Command,
   external_exports.object({
@@ -7393,8 +7397,10 @@ var LegacyGate = external_exports.union([
     inputs: Globs.optional(),
     env: external_exports.array(RepoPath).max(50).optional(),
     changed: Command.refine(withFiles, "needs a {files} placeholder").optional(),
-    changedMatch: Globs.optional()
-  }).strict()
+    changedMatch: Globs.optional(),
+    shards: external_exports.number().int().min(2).max(20).optional(),
+    parallel: external_exports.number().int().min(1).max(20).optional()
+  }).strict().refine(...PARALLEL_NEEDS_SHARDS)
 ]);
 var LegacySchema = external_exports.object({
   $schema: external_exports.string().optional(),
@@ -7425,8 +7431,10 @@ var JobYml = external_exports.object({
   timeout: Duration.optional(),
   retries: external_exports.number().int().min(0).max(5).optional(),
   optional: external_exports.boolean().optional(),
-  changed: external_exports.union([external_exports.boolean(), ChangedObj]).optional()
-}).strict().superRefine((j, ctx) => {
+  changed: external_exports.union([external_exports.boolean(), ChangedObj]).optional(),
+  shards: external_exports.number().int().min(2).max(20).optional(),
+  parallel: external_exports.number().int().min(1).max(20).optional()
+}).strict().refine(...PARALLEL_NEEDS_SHARDS).superRefine((j, ctx) => {
   const kinds = [j.adapter && "adapter", j.run && "run", j.shell && "shell"].filter(Boolean);
   if (kinds.length !== 1) ctx.addIssue({ code: "custom", message: "give exactly one of adapter, run or shell" });
   if (j.with && !j.adapter) ctx.addIssue({ code: "custom", path: ["with"], message: "with is only for adapter jobs" });
@@ -7469,6 +7477,7 @@ function issues(file, err) {
   return new ConfigError(`${file} is not valid:
 ${lines.join("\n")}`);
 }
+var shardsOf = (jobs) => Object.fromEntries(Object.entries(jobs).flatMap(([n, j]) => typeof j === "object" && j.shards ? [[n, { shards: j.shards, parallel: j.parallel ?? 1 }]] : []));
 var steps = (items) => items.map((i) => Array.isArray(i) ? i : [i]);
 function compileLegacy(data, file, sha2562, root) {
   const jobs = {};
@@ -7496,6 +7505,7 @@ function compileLegacy(data, file, sha2562, root) {
     name: path.basename(root),
     jobs,
     workflows,
+    groups: {},
     env: data.env ?? [],
     envVars: data.envVars ?? [],
     keyCommands: data.keyCommands ?? [],
@@ -7538,6 +7548,7 @@ function compileYml(data, file, sha2562, root) {
     name: data.project?.name ?? path.basename(root),
     jobs,
     workflows,
+    groups: {},
     env: data.env ?? [],
     envVars: data.envVars ?? [],
     keyCommands: data.keyCommands ?? [],
@@ -7612,6 +7623,7 @@ function loadProject(root) {
   const sha2562 = createHash("sha256").update(bytes).digest("hex");
   const text = bytes.toString("utf8");
   let project;
+  let split;
   if (file === LEGACY_FILE) {
     let raw;
     try {
@@ -7622,6 +7634,7 @@ function loadProject(root) {
     const r = LegacySchema.safeParse(raw);
     if (!r.success) throw issues(file, r.error);
     project = compileLegacy(r.data, file, sha2562, root);
+    split = splitJobs(project, shardsOf(r.data.gates));
   } else {
     const doc = (0, import_yaml.parseDocument)(text, { prettyErrors: true, uniqueKeys: true });
     if (doc.errors.length) throw new ConfigError(`${file} is not valid YAML:
@@ -7635,8 +7648,9 @@ function loadProject(root) {
     const r = YmlSchema.safeParse(raw);
     if (!r.success) throw issues(file, r.error);
     project = compileYml(r.data, file, sha2562, root);
+    split = splitJobs(project, shardsOf(r.data.jobs));
   }
-  const problems = crossCheck(project, root);
+  const problems = split.length ? split : crossCheck(project, root);
   if (problems.length) throw new ConfigError(`${file} is not valid:
 ${problems.slice(0, 20).map((p) => `  ${p}`).join("\n")}`);
   return project;

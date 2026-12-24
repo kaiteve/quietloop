@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Slow suites can be split.** `shards: 3` on a job runs it in three parts, `parallel: 2` two at a time. Each part is remembered on its own, so a run that was cut off continues with the parts that are left. The job passes only when every part passes, and a drop in the number of tests is measured over all parts together. See [Splitting a slow suite](docs/config.md#splitting-a-slow-suite).
 - **The hook before shell commands costs almost nothing now.** For a command that is no check (most of them) it took about 0.35 s on top of starting Node; now it is about 0.03 s.
 - **Fewer checks slip past the hook.** `cd <folder> && npm test` is judged by that folder and its config, also in another repo, and `tsc --noEmit -p .` counts as the type check. It follows `cd` only within the same repo or into a repo where quietloop has run before (remembered in `~/.quietloop/repos.json`), because the hook runs before anyone has allowed the command. A folder the shell has to work out (`cd $APP`) is still let through, and so is a build followed by something that may use its output (`npm run build && npm start`).
 - **The adoption figure in `quietloop report` is more accurate.** A run of a few named tests (`vitest run orders`) counts as a single-file run, and the report says how many raw runs were one part of a split suite.

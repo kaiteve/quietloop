@@ -4,24 +4,24 @@ const require = __qlCreateRequire(import.meta.url);
 import {
   detectConfig,
   init
-} from "./chunk-6MPA4RVG.js";
+} from "./chunk-R4NTW65Q.js";
 import {
   hooksCheck
-} from "./chunk-5QG7BC4M.js";
+} from "./chunk-5TKJGDKF.js";
 import {
   defaultSettingsPath,
   installHooks,
   pluginEnabled
-} from "./chunk-7QFRBQIR.js";
+} from "./chunk-7DDFXNO2.js";
 import {
   withRules
 } from "./chunk-L22OLKFO.js";
 import {
   check
-} from "./chunk-JYG3QTWM.js";
+} from "./chunk-RAJSNTA7.js";
 import {
   configExists
-} from "./chunk-XYOTMGUL.js";
+} from "./chunk-XML63HOA.js";
 
 // src/setup.ts
 import { existsSync, readFileSync } from "node:fs";

@@ -3,14 +3,14 @@ import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
   stateDir
-} from "./chunk-JYG3QTWM.js";
+} from "./chunk-RAJSNTA7.js";
 import {
   cleanText,
   hiddenNote
 } from "./chunk-HZX7HK4J.js";
 
 // src/log.ts
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 var JOB = /^[A-Za-z0-9_][A-Za-z0-9_.@:-]{0,79}$/;
 var LOG_DEFAULT_LINES = 60;
@@ -21,6 +21,10 @@ function readLog(root, job, q = {}) {
   const dir = path.resolve(stateDir(root), "logs");
   const file = path.resolve(dir, `${job.replace("@", "-").replace(/:/g, "_")}.log`);
   if (path.dirname(file) !== dir) throw new Error("job must be a plain job name");
+  if (!existsSync(file)) {
+    const parts = existsSync(dir) ? readdirSync(dir).filter((f) => f.startsWith(`${job}-`) && /^\d+\.log$/.test(f.slice(job.length + 1))).map((f) => f.slice(0, -4)) : [];
+    if (parts.length) throw new Error(`${job} runs in parts, each with its own log: ${parts.sort().join(", ")}`);
+  }
   if (!existsSync(file)) throw new Error(`No log for ${job}. Run the check first (quietloop run ${job}).`);
   const clean = cleanText(readFileSync(file, "utf8"));
   const all = clean.text.split("\n");

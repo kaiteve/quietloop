@@ -2,7 +2,7 @@
 // can ask for exactly the lines it needs instead of reading a whole log file. Logs are local, already redacted when
 // written, and read only from this repo's state directory.
 //   quietloop log <job> [--grep <text>] [--lines <a-b>] [--tail <n>] [--max <n>] [--context <n>] [--json]
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { stateDir } from "./gate.js";
 import { cleanText, hiddenNote } from "./display.js";
@@ -35,6 +35,11 @@ export function readLog(root: string, job: string, q: LogQuery = {}): LogSlice {
   const dir = path.resolve(stateDir(root), "logs");
   const file = path.resolve(dir, `${job.replace("@", "-").replace(/:/g, "_")}.log`);
   if (path.dirname(file) !== dir) throw new Error("job must be a plain job name");
+  if (!existsSync(file)) {
+    // A split job has a log per part.
+    const parts = existsSync(dir) ? readdirSync(dir).filter((f) => f.startsWith(`${job}-`) && /^\d+\.log$/.test(f.slice(job.length + 1))).map((f) => f.slice(0, -4)) : [];
+    if (parts.length) throw new Error(`${job} runs in parts, each with its own log: ${parts.sort().join(", ")}`);
+  }
   if (!existsSync(file)) throw new Error(`No log for ${job}. Run the check first (quietloop run ${job}).`);
   const clean = cleanText(readFileSync(file, "utf8"));
   const all = clean.text.split("\n");
