@@ -39,7 +39,7 @@ The last 20 runs in this repository, newest first.
 
 ### `quietloop init [--yaml] [--force] [--agents]`
 
-Writes a starting config from `package.json` scripts (or `pyproject.toml` for `.claude/gates.json`) and adds `.claude/state/` to `.gitignore`. `--yaml` writes `quietloop.yml` with adapters for TypeScript, Vitest and Jest when the scripts use them plainly; otherwise `.claude/gates.json`. Existing files are kept unless `--force`. `--agents` adds the rules block to `AGENTS.md`.
+Writes a starting config from `package.json` scripts, `pyproject.toml`, `go.mod`, `Cargo.toml`, `pom.xml`, a Gradle build or a .NET project, and adds `.claude/state/` to `.gitignore`. `--yaml` writes `quietloop.yml` with adapters for TypeScript, Vitest and Jest when the scripts use them plainly; otherwise `.claude/gates.json`. The lockfile (else the `packageManager` field) decides between npm, pnpm, yarn and bun. For Maven and Gradle the wrapper in the repo is used when there is one; it is `./mvnw` or `./gradlew`, and `mvnw.cmd` or `gradlew.bat` when `init` runs on Windows, so change it if your team uses both. Existing files are kept unless `--force`. `--agents` adds the rules block to `AGENTS.md`.
 
 ### `quietloop validate [--json]`
 

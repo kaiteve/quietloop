@@ -8,14 +8,14 @@ import {
 } from "./chunks/chunk-LSUCZEXF.js";
 import {
   setupCommand
-} from "./chunks/chunk-PG2H45LE.js";
+} from "./chunks/chunk-4VKFPFGY.js";
 import {
   serve
 } from "./chunks/chunk-R6ZM6PR3.js";
 import "./chunks/chunk-ZNSBJBMG.js";
 import {
   init
-} from "./chunks/chunk-42L2IWNY.js";
+} from "./chunks/chunk-WCEPPXYT.js";
 import {
   logCommand
 } from "./chunks/chunk-CU5ZGF2G.js";
@@ -25,11 +25,11 @@ import {
 import "./chunks/chunk-43AC7OA2.js";
 import {
   doctorCommand
-} from "./chunks/chunk-YKDE5PRX.js";
+} from "./chunks/chunk-BYAPG6A6.js";
 import {
   pluginNotice,
   stepsAside
-} from "./chunks/chunk-2D6TIVOY.js";
+} from "./chunks/chunk-5NPPYGIE.js";
 import {
   claudeDir,
   defaultSettingsPath,
@@ -41,8 +41,8 @@ import {
   stop,
   turnStart,
   uninstallHooks
-} from "./chunks/chunk-EH2FCNLR.js";
-import "./chunks/chunk-GE32TSFX.js";
+} from "./chunks/chunk-SNNCKLB6.js";
+import "./chunks/chunk-2KC77SLM.js";
 import "./chunks/chunk-L22OLKFO.js";
 import {
   blockedCommand

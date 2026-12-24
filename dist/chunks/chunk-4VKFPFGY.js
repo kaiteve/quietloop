@@ -4,15 +4,15 @@ const require = __qlCreateRequire(import.meta.url);
 import {
   detectConfig,
   init
-} from "./chunk-42L2IWNY.js";
+} from "./chunk-WCEPPXYT.js";
 import {
   hooksCheck
-} from "./chunk-YKDE5PRX.js";
+} from "./chunk-BYAPG6A6.js";
 import {
   defaultSettingsPath,
   installHooks,
   pluginEnabled
-} from "./chunk-EH2FCNLR.js";
+} from "./chunk-SNNCKLB6.js";
 import {
   withRules
 } from "./chunk-L22OLKFO.js";
@@ -53,7 +53,7 @@ async function setupCommand(root, args) {
   const settings = i >= 0 && args[i + 1] ? args[i + 1] : defaultSettingsPath();
   const plan = planSetup(root, settings);
   if (plan.unsupported) {
-    console.error("quietloop setup: found no package.json scripts or pyproject.toml to build checks from, and no quietloop config. Write one by hand (see `quietloop init --help`), then run setup again. Nothing was changed.");
+    console.error("quietloop setup: found no package.json scripts, pyproject.toml, go.mod, Cargo.toml, pom.xml, Gradle build or .NET project to build checks from, and no quietloop config. Write one by hand (see `quietloop init --help`), then run setup again. Nothing was changed.");
     return 2;
   }
   const steps = [plan.config, plan.agents, plan.gitignore, plan.hooks].filter((s) => s !== null);

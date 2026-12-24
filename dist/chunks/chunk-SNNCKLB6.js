@@ -3,7 +3,7 @@ import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
   coveringJobs
-} from "./chunk-GE32TSFX.js";
+} from "./chunk-2KC77SLM.js";
 import {
   check,
   formatFinding,
@@ -166,7 +166,7 @@ function preCommand(input = readStdin()) {
   const command = input.tool_input?.command;
   const tool = input.tool_name;
   if (tool !== "Bash" && tool !== "PowerShell" || typeof command !== "string") return null;
-  if (!/\b(npm|npx|tsc|vitest|jest|eslint|pytest|ruff)\b/.test(command)) return null;
+  if (!/\b(p?npm|npx|yarn|bunx?|tsc|vitest|jest|eslint|pytest|ruff|go (test|vet|build)|cargo|dotnet|mvnw?|gradlew?)\b/.test(command)) return null;
   const root = rootFor(input.cwd);
   if (!root || !configExists(root)) return null;
   const off = (h) => h?.enabled === false || h?.redirect === false;

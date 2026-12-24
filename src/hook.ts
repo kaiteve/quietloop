@@ -166,7 +166,7 @@ export function preCommand(input: HookInput = readStdin()): DenyOutput {
   const command = input.tool_input?.command;
   const tool = input.tool_name;
   if ((tool !== "Bash" && tool !== "PowerShell") || typeof command !== "string") return null;
-  if (!/\b(npm|npx|tsc|vitest|jest|eslint|pytest|ruff)\b/.test(command)) return null; // cheap: most commands stop here
+  if (!/\b(p?npm|npx|yarn|bunx?|tsc|vitest|jest|eslint|pytest|ruff|go (test|vet|build)|cargo|dotnet|mvnw?|gradlew?)\b/.test(command)) return null; // cheap: most commands stop here
   const root = rootFor(input.cwd);
   if (!root || !configExists(root)) return null;
   // As with the auto-check, switching it off counts once that is committed.
