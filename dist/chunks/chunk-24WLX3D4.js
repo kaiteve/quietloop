@@ -34,9 +34,19 @@ var ERROR_PATTERNS = [
   /^\[ERROR\] .+\.(?:java|kt|scala|groovy):\[\d+,\d+\]/
   // maven: a failing test in Surefire's list / compiler
 ];
+var NODE_TEST = [
+  /^\s*not ok \d+(?!.*\s# (?:TODO|SKIP)\b)/i,
+  /^\s+error: (?!['"]\d+ subtests? failed['"])['"]/,
+  // the reason of the test above it
+  /^\s*✖ (?!failing tests:|\d+ problems?\b)/
+  // not the heading, and not ESLint's total
+];
+var NODE_TEST_NOISE = /^\s+name: '\w*Error'$/;
 var NOISE = [/^\s+at\s/, /^\s*❯\s.*node_modules/, /node:internal\//];
 
 export {
   ERROR_PATTERNS,
+  NODE_TEST,
+  NODE_TEST_NOISE,
   NOISE
 };

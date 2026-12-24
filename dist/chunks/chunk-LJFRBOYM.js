@@ -39,6 +39,11 @@ function packageManager(root, pkg = {}) {
   return /^(pnpm|yarn|bun)@/.exec(pkg.packageManager ?? "")?.[1] ?? "npm";
 }
 var EXEC = { npm: "npx", pnpm: "pnpm exec", yarn: "yarn run", bun: "bunx" };
+function realScripts(pkg) {
+  const scripts = { ...pkg.scripts };
+  if (/^\s*echo\b.*no test specified.*&&\s*exit 1\s*$/.test(scripts.test ?? "")) delete scripts.test;
+  return scripts;
+}
 function detectConfig(root) {
   const gates = {};
   const fast = [];
@@ -46,7 +51,7 @@ function detectConfig(root) {
   const pkgFile = path.join(root, "package.json");
   if (existsSync(pkgFile)) {
     const pkg = JSON.parse(readFileSync(pkgFile, "utf8"));
-    const scripts = pkg.scripts ?? {};
+    const scripts = realScripts(pkg);
     const deps = { ...pkg.dependencies, ...pkg.devDependencies };
     const pm = packageManager(root, pkg);
     const pick = (name, candidates, list, extra) => {
@@ -126,7 +131,7 @@ function detectNode(root) {
   const pkgFile = path.join(root, "package.json");
   if (!existsSync(pkgFile)) return null;
   const pkg = JSON.parse(readFileSync(pkgFile, "utf8"));
-  const scripts = pkg.scripts ?? {};
+  const scripts = realScripts(pkg);
   const deps = { ...pkg.dependencies, ...pkg.devDependencies };
   const find = (c) => c.find((s) => scripts[s]);
   const plain = (s, tool) => new RegExp(`^\\s*${tool}(\\s+run)?\\s*$`).test(scripts[s]);

@@ -1,7 +1,7 @@
 // The Claude Code plugin: its files match the npm package and the settings-file hooks, and its hooks step aside for older ones.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -239,3 +239,96 @@ test("the launchers pass on the arguments and the exit code", using((w) => {
   assert.equal(run("hooks nonsense").status, 2);
   assert.doesNotMatch(readFileSync(path.join(ROOT, "bin", "quietloop"), "utf8"), /\r/);
 }));
+
+// The hint for a repo without a config.
+const bare = (w, scripts = { test: "node check.cjs" }) => {
+  rmSync(path.join(w.repo, ".claude"), { recursive: true });
+  writeFileSync(path.join(w.repo, "package.json"), JSON.stringify({ name: "demo", scripts }));
+};
+
+test("a repo with checks and no config gets the setup hint once, and nothing is written to it", using((w) => {
+  bare(w);
+  const git = () => spawnSync("git", ["status", "--porcelain", "--ignored"], { cwd: w.repo, encoding: "utf8" }).stdout;
+  const before = git();
+  const first = JSON.parse(w.hook("turn-start").stdout).systemMessage;
+  assert.match(first, /\/quietloop:setup/);
+  assert.match(first, /\(test\)/);
+  assert.equal(w.hook("turn-start").stdout, "");
+  assert.equal(w.hook("turn-start", "s2").stdout, "", "another session: still once per repo");
+  assert.equal(git(), before);
+}));
+
+test("sessions that start at the same moment still get the setup hint once per repo", async () => {
+  const w = world();
+  try {
+    bare(w);
+    const other = path.join(w.dir, "other");
+    cpSync(w.repo, other, { recursive: true });
+    const start = (cwd) => new Promise((done, fail) => {
+      const p = spawn(process.execPath, [BIN, "hook", "turn-start"], { cwd, env: { ...w.env, CLAUDE_PLUGIN_ROOT: ROOT } });
+      let out = "";
+      p.stdout.on("data", (d) => { out += d; });
+      p.on("error", fail).on("close", () => done(out));
+      p.stdin.end(JSON.stringify({ cwd }));
+    });
+    const said = await Promise.all([w.repo, other, w.repo, other, w.repo, other].map(async (cwd) => ({ cwd, out: await start(cwd) })));
+    for (const cwd of [w.repo, other]) {
+      assert.equal(said.filter((s) => s.cwd === cwd && s.out.includes("/quietloop:setup")).length, 1, cwd);
+      assert.equal(await start(cwd), "", "remembered, whatever the other repo wrote");
+    }
+  } finally { rmSync(w.dir, { recursive: true, force: true }); }
+});
+
+test("no setup hint for the message that starts the setup", using((w) => {
+  bare(w);
+  const say = (prompt) => spawnSync(process.execPath, [BIN, "hook", "turn-start"], { cwd: w.repo, encoding: "utf8", env: { ...w.env, CLAUDE_PLUGIN_ROOT: ROOT }, input: JSON.stringify({ cwd: w.repo, prompt }) }).stdout;
+  assert.equal(say("/quietloop:setup"), "");
+  assert.match(say("what does /quietloop:setup do?"), /quietloop:setup/);
+}));
+
+test("the setup hint is given once for a repo and its worktrees", using((w) => {
+  bare(w);
+  const sh = (...a) => spawnSync("git", a, { cwd: w.repo });
+  sh("add", "-A"); sh("commit", "-qm", "scripts");
+  const tree = path.join(w.dir, "tree");
+  sh("worktree", "add", "-q", tree);
+  assert.match(w.hook("turn-start").stdout, /quietloop:setup/);
+  const r = spawnSync(process.execPath, [BIN, "hook", "turn-start"], { cwd: tree, encoding: "utf8", env: { ...w.env, CLAUDE_PLUGIN_ROOT: ROOT }, input: JSON.stringify({ cwd: tree }) });
+  assert.ok(existsSync(path.join(tree, "package.json")));
+  assert.equal(r.stdout, "");
+}));
+
+test("no setup hint without checks, with npm's placeholder test, with a config, or outside the plugin", using((w) => {
+  assert.equal(w.hook("turn-start").stdout, "", "has a config");
+  bare(w, {});
+  assert.equal(w.hook("turn-start").stdout, "", "no checks");
+  bare2(w, { test: "echo \"Error: no test specified\" && exit 1" });
+  assert.equal(w.hook("turn-start").stdout, "", "placeholder");
+  writeFileSync(path.join(w.repo, "package.json"), "{ not json");
+  const broken = w.hook("turn-start");
+  assert.equal(broken.stdout + broken.stderr, "", "unreadable package.json");
+  bare2(w, { test: "node check.cjs" });
+  assert.equal(w.hook("turn-start", "s1", { CLAUDE_PLUGIN_ROOT: "" }).stdout, "", "not the plugin");
+  assert.match(w.hook("turn-start").stdout, /quietloop:setup/, "none of these used up the hint");
+}));
+const bare2 = (w, scripts) => writeFileSync(path.join(w.repo, "package.json"), JSON.stringify({ name: "demo", scripts }));
+
+test("no setup hint where someone removed the config", using((w) => {
+  w.cli("quick");
+  assert.ok(existsSync(path.join(w.repo, ".claude", "state", "gates.json")));
+  rmSync(path.join(w.repo, ".claude", "gates.json"));
+  bare2(w, { test: "node check.cjs" });
+  assert.equal(w.hook("turn-start").stdout, "");
+}));
+
+test("the setup skill runs the plugin's own quietloop and is started only by the user", () => {
+  assert.ok(manifest.skills.includes("./skill-setup"));
+  assert.ok(pkg.files.includes("skill-setup"));
+  const skill = readFileSync(path.join(ROOT, "skill-setup", "SKILL.md"), "utf8");
+  assert.match(skill, /^name: setup$/m);
+  assert.match(skill, /^disable-model-invocation: true$/m);
+  const commands = [...skill.matchAll(/^node .*quietloop\.mjs" setup .*$/gm)].map((m) => m[0]);
+  assert.ok(commands.length >= 2);
+  for (const c of commands) assert.match(c, /^node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/quietloop\.mjs" setup --plugin /);
+  assert.ok(commands[0].includes("--dry-run") && !commands[0].includes("--yes"));
+});

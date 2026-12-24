@@ -8,28 +8,25 @@ import {
 } from "./chunks/chunk-JDISAYAE.js";
 import {
   setupCommand
-} from "./chunks/chunk-J44WDBH6.js";
+} from "./chunks/chunk-PREYCPH5.js";
 import {
   logCommand
-} from "./chunks/chunk-I6ASY73S.js";
+} from "./chunks/chunk-TRRFC43B.js";
 import {
   serve
-} from "./chunks/chunk-ES2ORPWB.js";
-import "./chunks/chunk-Y6XBGDNJ.js";
+} from "./chunks/chunk-XNRJ5645.js";
+import "./chunks/chunk-5PY4QBAW.js";
 import {
   hookCommand
-} from "./chunks/chunk-SIOIN3B5.js";
-import {
-  init
-} from "./chunks/chunk-R4NTW65Q.js";
+} from "./chunks/chunk-JKGVABBB.js";
 import {
   digestCommand
-} from "./chunks/chunk-4HWP3SXX.js";
+} from "./chunks/chunk-7NAYVG3V.js";
 import "./chunks/chunk-43AC7OA2.js";
 import {
   doctorCommand
-} from "./chunks/chunk-6GZQWNIU.js";
-import "./chunks/chunk-44N5GCJ6.js";
+} from "./chunks/chunk-547GQGRG.js";
+import "./chunks/chunk-UWFFZIGR.js";
 import {
   claudeDir,
   defaultSettingsPath,
@@ -37,21 +34,24 @@ import {
   installHooks,
   pluginEnabled,
   uninstallHooks
-} from "./chunks/chunk-T4GA3KIE.js";
+} from "./chunks/chunk-UBOX432N.js";
 import "./chunks/chunk-BIEY6FIS.js";
 import "./chunks/chunk-OMYKHFXF.js";
+import {
+  init
+} from "./chunks/chunk-LJFRBOYM.js";
 import "./chunks/chunk-L22OLKFO.js";
 import {
   blockedCommand
-} from "./chunks/chunk-V6G4WFUH.js";
+} from "./chunks/chunk-JSBGEL74.js";
 import {
   ciCommand
-} from "./chunks/chunk-LU4YYJB3.js";
+} from "./chunks/chunk-OFZEIF3C.js";
 import {
   importCommand,
   receiptCommand,
   verifyReceiptCommand
-} from "./chunks/chunk-VGRE3UNK.js";
+} from "./chunks/chunk-NQEZWPKZ.js";
 import {
   detectCommand,
   policyCommand,
@@ -59,7 +59,7 @@ import {
   statusCommand,
   validateCommand,
   workflowsCommand
-} from "./chunks/chunk-KWC66NT2.js";
+} from "./chunks/chunk-JP7P7M2L.js";
 import "./chunks/chunk-LFROZSSF.js";
 import {
   guardCommand,
@@ -68,8 +68,8 @@ import {
   reviewScope,
   runGates,
   why
-} from "./chunks/chunk-HIC3GVLZ.js";
-import "./chunks/chunk-6UDJYXPI.js";
+} from "./chunks/chunk-QR6T3HZ7.js";
+import "./chunks/chunk-MUGM5OJI.js";
 import "./chunks/chunk-FGELQRV4.js";
 import "./chunks/chunk-BQ3NEGYT.js";
 import "./chunks/chunk-JDEINALN.js";
@@ -97,8 +97,8 @@ import "./chunks/chunk-XML63HOA.js";
 import "./chunks/chunk-P7TIDMV6.js";
 import "./chunks/chunk-6TMKYSPT.js";
 import "./chunks/chunk-TXCGJIJR.js";
-import "./chunks/chunk-E4PULK2K.js";
-import "./chunks/chunk-FEVYQNFY.js";
+import "./chunks/chunk-JKRBW534.js";
+import "./chunks/chunk-24WLX3D4.js";
 import "./chunks/chunk-HZX7HK4J.js";
 import "./chunks/chunk-OAWGDWU3.js";
 import "./chunks/chunk-3JE7TMUH.js";
@@ -140,7 +140,7 @@ Config and policy
   quietloop init [--yaml] [--force] [--agents] create the config from package.json / pyproject
                                                (--yaml: quietloop.yml; default .claude/gates.json);
                                                --agents adds the rules for any coding agent to AGENTS.md
-  quietloop setup [--yes] [--dry-run] [--no-run] [--settings <file>]
+  quietloop setup [--yes] [--dry-run] [--no-run] [--team] [--settings <file>]
                                                init + agent rules + Claude Code hooks in one step, after showing
                                                the changes; then runs the checks twice to show the cache
   quietloop validate [--json]                  validate the config; exit 1 if invalid or not the pinned policy

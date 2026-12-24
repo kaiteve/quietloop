@@ -7,7 +7,7 @@
   "repository": "https://github.com/litsense-labs/quietloop",
   "license": "MIT",
   "keywords": ["testing", "ci", "cache", "verification", "test-runner"],
-  "skills": ["./skill"],
+  "skills": ["./skill", "./skill-setup"],
   "mcpServers": {
     "quietloop": { "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/bin/quietloop.mjs", "mcp"] }
   }

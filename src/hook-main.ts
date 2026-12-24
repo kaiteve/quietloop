@@ -14,7 +14,8 @@ export async function hookCommand(event: string | undefined): Promise<void> {
     const aside = stepsAside(event ?? "", input.cwd); // an older hook in the user's settings does this one
     if (event === "turn-start") {
       if (!aside) turnStart(input);
-      const notice = pluginNotice(input.cwd, input.session_id);
+      const settingUp = /^\s*\/quietloop:setup\b/.test(String(input.prompt ?? "")); // no need to suggest it now
+      const notice = settingUp ? null : pluginNotice(input.cwd, input.session_id);
       if (notice) print({ systemMessage: notice });
     } else if (aside) { /* nothing to do */ }
     else if (event === "pre-command") print(preCommand(input));

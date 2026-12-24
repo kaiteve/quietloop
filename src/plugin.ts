@@ -1,8 +1,12 @@
 // quietloop as a Claude Code plugin. An older quietloop in the user's settings can't know about the plugin, so the
 // plugin's hooks are the ones that step aside: a turn is checked once.
-import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { sha256 } from "./config.js";
 import { defaultSettingsPath, installedHookCommands, parseHookCommand, rootFor, usesQuietloop } from "./hook.js";
+import { hasState } from "./gate.js";
+import { detectConfig } from "./init.js";
 import { packageRoot, VERSION } from "./meta.js";
 import { home } from "./stats.js";
 
@@ -68,18 +72,52 @@ export function olderGlobal(): string | null {
   return null;
 }
 
+const listIn = (file: string): string[] => {
+  try { const v: unknown = JSON.parse(readFileSync(file, "utf8")); return Array.isArray(v) ? v.map(String) : []; } catch { return []; }
+};
+
+/** A file per repo that got the hint: sessions that start at the same moment would overwrite each other's list. */
+const hintMark = (dir: string): string => path.join(home(), "setup-hints", sha256(dir).slice(0, 24));
+
+/** True for the one process that gets to mark it. Throws when it can't be written: what can't be remembered is not shown. */
+function claim(dir: string): boolean {
+  const file = hintMark(dir);
+  mkdirSync(path.dirname(file), { recursive: true });
+  try { writeFileSync(file, "", { flag: "wx" }); return true; } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "EEXIST") return false;
+    throw e;
+  }
+}
+
+/** The plugin does nothing in a repo without a config, so a new user sees nothing. Says once per repo (its worktrees
+ *  count as the same one) how to start, when there are checks to run. Only `~/.quietloop` remembers it, never the repo. */
+function setupHint(cwd: string | undefined): string | null {
+  const root = rootFor(cwd);
+  if (!root || hasState(root)) return null; // with state but no config: a person removed it
+  if (existsSync(hintMark(root))) return null;
+  let checks: string[];
+  try { checks = Object.keys(detectConfig(root)?.gates ?? {}); } catch { return null; } // for example a broken package.json
+  if (!checks.length) return null;
+  const common = spawnSync("git", ["rev-parse", "--git-common-dir"], { cwd: root, encoding: "utf8" });
+  const repo = common.status === 0 ? real(path.resolve(root, common.stdout.trim())) : root;
+  const first = claim(repo);
+  if (repo !== root) claim(root); // the next message here then needs no git
+  if (!first) return null;
+  return `quietloop: this repo has checks (${checks.join(", ")}), but quietloop is not set up here yet, so it does nothing. Type /quietloop:setup to see what it would change. This is shown once per repo.`;
+}
+
 /** What the user should clean up, told once per session. Kept outside the repo: the older hook writes the repo's state
  *  at the same moment. */
 export function pluginNotice(cwd: string | undefined, sessionId = "default"): string | null {
-  if (!runsAsPlugin() || !usesQuietloop(cwd)) return null;
+  if (!runsAsPlugin()) return null;
+  if (!usesQuietloop(cwd)) return setupHint(cwd);
   const notes: string[] = [];
   if (Object.keys(EVENTS).some((sub) => stepsAside(sub, cwd))) notes.push(`older quietloop hooks in ${defaultSettingsPath()} are used instead of the plugin's. Run \`quietloop hooks uninstall\` to let the plugin take over.`);
   const old = olderGlobal();
   if (old) notes.push(`the \`quietloop\` command on your PATH is ${old}, older than the plugin (${VERSION}). Run \`npm install -g quietloop\` to update it, or \`npm uninstall -g quietloop\` to use the plugin's.`);
   if (!notes.length) return null;
   const file = path.join(home(), "plugin-notices.json");
-  let told: string[] = [];
-  try { const v: unknown = JSON.parse(readFileSync(file, "utf8")); if (Array.isArray(v)) told = v.map(String); } catch { /* first time */ }
+  const told = listIn(file);
   if (told.includes(sessionId)) return null;
   writeFileSync(file, JSON.stringify([...told, sessionId].slice(-50)));
   return `quietloop: ${notes.join("\nquietloop: ")}`;

@@ -21,12 +21,12 @@ import { maybeCheck, stdinText } from "./precheck.js";
 import { binPath as packageBin } from "./meta.js";
 import type { HookConfig, SessionState, State } from "./types.js";
 
-export interface HookInput { cwd?: string; session_id?: string; tool_name?: string; tool_input?: { command?: unknown } }
+export interface HookInput { cwd?: string; session_id?: string; prompt?: unknown; tool_name?: string; tool_input?: { command?: unknown } }
 export type DenyOutput = { hookSpecificOutput: { hookEventName: "PreToolUse"; permissionDecision: "deny"; permissionDecisionReason: string } } | null;
 export type HookOutput = { decision: "block"; reason: string } | { systemMessage: string } | null;
-interface HookEntry { type?: string; command?: string; timeout?: number }
-interface HookGroup { matcher?: string; hooks?: HookEntry[] }
-type Settings = { hooks?: Record<string, HookGroup[]>; enabledPlugins?: Record<string, unknown> } & Record<string, unknown>;
+export interface HookEntry { type?: string; command?: string; timeout?: number }
+export interface HookGroup { matcher?: string; hooks?: HookEntry[] }
+export type Settings = { hooks?: Record<string, HookGroup[]>; enabledPlugins?: Record<string, unknown> } & Record<string, unknown>;
 
 export const MAX_ROUNDS = 3;
 const MARK = "quietloop.mjs\" hook";
@@ -215,7 +215,7 @@ export function pluginEnabled(file: string = defaultSettingsPath()): boolean {
   try { return Object.entries(readSettings(file).enabledPlugins ?? {}).some(([id, on]) => id.startsWith("quietloop@") && on === true); } catch { return false; }
 }
 
-function readSettings(file: string): Settings {
+export function readSettings(file: string): Settings {
   if (!existsSync(file)) return {};
   const text = readFileSync(file, "utf8");
   try { return JSON.parse(text); } catch { throw new Error(`${file} is not valid JSON; not changing it.`); }

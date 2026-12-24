@@ -41,6 +41,13 @@ export function packageManager(root: string, pkg: { packageManager?: string } = 
 /** How each one starts a tool installed in the project. */
 const EXEC: Record<PackageManager, string> = { npm: "npx", pnpm: "pnpm exec", yarn: "yarn run", bun: "bunx" };
 
+/** The scripts of a package.json, without the `test` that `npm init` writes: it only says there are no tests, and fails. */
+function realScripts(pkg: Pkg): Record<string, string> {
+  const scripts = { ...pkg.scripts };
+  if (/^\s*echo\b.*no test specified.*&&\s*exit 1\s*$/.test(scripts.test ?? "")) delete scripts.test;
+  return scripts;
+}
+
 /** Build a gates config from package.json scripts (Node), pyproject.toml (Python), or a Go, Rust, Java or .NET project. */
 export function detectConfig(root: string): DetectedConfig | null {
   const gates: Record<string, LegacyGate> = {};
@@ -49,7 +56,7 @@ export function detectConfig(root: string): DetectedConfig | null {
   const pkgFile = path.join(root, "package.json");
   if (existsSync(pkgFile)) {
     const pkg = JSON.parse(readFileSync(pkgFile, "utf8")) as Pkg;
-    const scripts = pkg.scripts ?? {};
+    const scripts = realScripts(pkg);
     const deps: Record<string, string> = { ...pkg.dependencies, ...pkg.devDependencies };
     const pm = packageManager(root, pkg);
     const pick = (name: string, candidates: string[], list: string[], extra: (s: string) => Partial<LegacyGate>) => {
@@ -141,7 +148,7 @@ function detectNode(root: string): StackJobs | null {
   const pkgFile = path.join(root, "package.json");
   if (!existsSync(pkgFile)) return null;
   const pkg = JSON.parse(readFileSync(pkgFile, "utf8")) as Pkg;
-  const scripts = pkg.scripts ?? {};
+  const scripts = realScripts(pkg);
   const deps: Record<string, string> = { ...pkg.dependencies, ...pkg.devDependencies };
   const find = (c: string[]) => c.find((s) => scripts[s]);
   const plain = (s: string, tool: string) => new RegExp(`^\\s*${tool}(\\s+run)?\\s*$`).test(scripts[s]);
