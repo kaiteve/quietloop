@@ -83,6 +83,17 @@ test("losing tests is seen in the sum of the parts, and moving them between part
   assert.equal(receipt(dir).verdict, "verified-with-findings");
 }));
 
+test("losing tests is seen too when the parts are run one by one", using(FILES, (dir) => {
+  ql(dir, "full");
+  write(dir, "count.txt", "9");
+  for (const part of ["suite-1", "suite-2"]) assert.doesNotMatch(ql(dir, "run", part).stdout, /NARROWED/);
+  assert.match(ql(dir, "run", "suite-3").stdout, /NARROWED: suite ran 9 test\(s\) in 3 parts, 30 before/);
+  assert.equal(ql(dir, "full").status, 0); // the parts are skipped
+  assert.equal(receipt(dir).verdict, "verified-with-findings");
+  ql(dir, "run", "suite-1", "--force"); // one part again: its new result keeps the finding
+  assert.equal(receipt(dir).verdict, "verified-with-findings");
+}));
+
 test("no more parts run at once than parallel says, and other jobs are not held back", async () => {
   let now = 0, most = 0, other = false, otherDuring = false;
   const part = (i) => ({ name: `s-${i}`, deps: [], retries: 0, optional: false, group: { name: "s", limit: 2 }, run: async () => {

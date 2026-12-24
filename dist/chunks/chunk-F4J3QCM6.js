@@ -7,7 +7,7 @@ import {
   parseHookCommand,
   rootFor,
   usesQuietloop
-} from "./chunk-7DDFXNO2.js";
+} from "./chunk-S6TMDTKG.js";
 import {
   VERSION,
   packageRoot

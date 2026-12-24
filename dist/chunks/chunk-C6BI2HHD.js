@@ -800,12 +800,14 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
     onEvent: (e) => journal.write(e.type === "job" ? { type: "job", job: e.job, state: e.state, attempt: e.attempt, reason: e.reason } : { type: "run-state", state: e.state })
   });
   for (const [of, parts] of Object.entries(project.groups)) {
-    if (!parts.some((n) => results.some((r) => r.name === n && r.outcome === "pass" || r.name === n && r.outcome === "flaky"))) continue;
-    const proofs = parts.map((n) => {
-      const p = plans.get(n), proof = state.proof?.[n];
-      return p && proof?.key === p.fullKey && state.failed[n] !== p.fullKey ? proof : void 0;
-    });
+    const mine = results.filter((r) => parts.includes(r.name));
+    if (!mine.length) continue;
+    const keys = parts.map((n) => plans.get(n)?.fullKey ?? jobKey(root, project, project.jobs[n], snap).key);
+    const proofs = parts.map((n, i) => state.failed[n] === keys[i] ? void 0 : state.proof?.[n]?.key === keys[i] ? state.proof[n] : passOn(state, n, keys[i])?.proof);
     if (!proofs.every((p) => p?.tests)) continue;
+    const counted = keys.join(" ");
+    if (state.counted?.[of] === counted && !mine.some((r) => r.outcome === "pass" || r.outcome === "flaky")) continue;
+    (state.counted ??= {})[of] = counted;
     const sum = (k) => proofs.reduce((n, p) => n + p.tests[k], 0);
     const total = { total: sum("total"), passed: sum("passed"), failed: sum("failed"), skipped: sum("skipped") };
     const narrowed = compareCounts(root, state, of, total, proofs[0].cmd, findBase(root).commit, snap.tree);

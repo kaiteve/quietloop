@@ -878,9 +878,15 @@ async function runChecks(
   });
   // The parts of a split job are counted together: a test may move from one part to another, which is no loss.
   for (const [of, parts] of Object.entries(project.groups)) {
-    if (!parts.some((n) => results.some((r) => r.name === n && r.outcome === "pass" || r.name === n && r.outcome === "flaky"))) continue;
-    const proofs = parts.map((n) => { const p = plans.get(n), proof = state.proof?.[n]; return p && proof?.key === p.fullKey && state.failed[n] !== p.fullKey ? proof : undefined; });
+    const mine = results.filter((r) => parts.includes(r.name));
+    if (!mine.length) continue;
+    // Also with parts that ran in another run, or one by one: whoever ran them, together they are the suite.
+    const keys = parts.map((n) => plans.get(n)?.fullKey ?? jobKey(root, project, project.jobs[n], snap).key);
+    const proofs = parts.map((n, i) => (state.failed[n] === keys[i] ? undefined : state.proof?.[n]?.key === keys[i] ? state.proof[n] : passOn(state, n, keys[i])?.proof));
     if (!proofs.every((p) => p?.tests)) continue;
+    const counted = keys.join(" ");
+    if (state.counted?.[of] === counted && !mine.some((r) => r.outcome === "pass" || r.outcome === "flaky")) continue; // nothing new
+    (state.counted ??= {})[of] = counted;
     const sum = (k: keyof TestCounts): number => proofs.reduce((n, p) => n + p!.tests![k], 0);
     const total: TestCounts = { total: sum("total"), passed: sum("passed"), failed: sum("failed"), skipped: sum("skipped") };
     const narrowed = compareCounts(root, state, of, total, proofs[0]!.cmd, findBase(root).commit, snap.tree);

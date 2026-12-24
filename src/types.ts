@@ -126,6 +126,8 @@ export interface State {
   fullPass?: Record<string, { tree: string; setup: string }>;
   /** Tests each job is expected to run. `low` is a smaller run since then: its count, base commit and code (git tree). */
   counts?: Record<string, { ran: number; command: string; tree: string; low?: { ran: number; command: string; base: string; tree: string } }>;
+  /** For each split job, the keys of the parts whose tests were last counted together. */
+  counted?: Record<string, string>;
   /** Where each job's last failure was, to tell whether a test that then passes is one changed here. */
   failedIn?: Record<string, { key: string; where: string[] }>;
   reviewed?: string | null;

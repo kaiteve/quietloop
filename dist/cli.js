@@ -8,28 +8,28 @@ import {
 } from "./chunks/chunk-JDISAYAE.js";
 import {
   setupCommand
-} from "./chunks/chunk-DTQG3IF2.js";
+} from "./chunks/chunk-5M4DKUNM.js";
 import {
   logCommand
-} from "./chunks/chunk-K2O4H6QA.js";
+} from "./chunks/chunk-447FYGMX.js";
 import {
   serve
 } from "./chunks/chunk-ES2ORPWB.js";
 import "./chunks/chunk-Y6XBGDNJ.js";
 import {
   hookCommand
-} from "./chunks/chunk-R5WJOUFV.js";
+} from "./chunks/chunk-EX2PWOVN.js";
 import {
   init
 } from "./chunks/chunk-R4NTW65Q.js";
 import {
   digestCommand
-} from "./chunks/chunk-NCX644R7.js";
+} from "./chunks/chunk-EVFRFJ2E.js";
 import "./chunks/chunk-43AC7OA2.js";
 import {
   doctorCommand
-} from "./chunks/chunk-5TKJGDKF.js";
-import "./chunks/chunk-F535VV3C.js";
+} from "./chunks/chunk-NJLH7CSN.js";
+import "./chunks/chunk-F4J3QCM6.js";
 import {
   claudeDir,
   defaultSettingsPath,
@@ -37,21 +37,21 @@ import {
   installHooks,
   pluginEnabled,
   uninstallHooks
-} from "./chunks/chunk-7DDFXNO2.js";
+} from "./chunks/chunk-S6TMDTKG.js";
 import "./chunks/chunk-BIEY6FIS.js";
 import "./chunks/chunk-OMYKHFXF.js";
 import "./chunks/chunk-L22OLKFO.js";
 import {
   blockedCommand
-} from "./chunks/chunk-FMHSN34T.js";
+} from "./chunks/chunk-LS5YOQFY.js";
 import {
   ciCommand
-} from "./chunks/chunk-YBM3KR5X.js";
+} from "./chunks/chunk-RLGGT6QI.js";
 import {
   importCommand,
   receiptCommand,
   verifyReceiptCommand
-} from "./chunks/chunk-MS3GGLIO.js";
+} from "./chunks/chunk-4GKV2J7E.js";
 import {
   detectCommand,
   policyCommand,
@@ -59,7 +59,7 @@ import {
   statusCommand,
   validateCommand,
   workflowsCommand
-} from "./chunks/chunk-TDWS6L22.js";
+} from "./chunks/chunk-HO5CCZIR.js";
 import "./chunks/chunk-LFROZSSF.js";
 import {
   guardCommand,
@@ -68,7 +68,7 @@ import {
   reviewScope,
   runGates,
   why
-} from "./chunks/chunk-RAJSNTA7.js";
+} from "./chunks/chunk-C6BI2HHD.js";
 import "./chunks/chunk-6UDJYXPI.js";
 import "./chunks/chunk-FGELQRV4.js";
 import "./chunks/chunk-BQ3NEGYT.js";
