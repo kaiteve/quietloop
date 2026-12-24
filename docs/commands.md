@@ -6,7 +6,7 @@ Exit codes, unless a command says otherwise: `0` success, `1` a check failed or 
 
 ### `quietloop [<workflow>|<job>...]` and `quietloop run <workflow|job>...`
 
-Runs the named workflows or jobs (default `quick`). A job that already passed on exactly the same inputs is skipped. Output is a line per job and, for failures, only the lines that matter; full logs stay in `.claude/state/logs/`.
+Runs the named workflows or jobs (default `quick`). A job that already passed on exactly the same inputs is skipped, also when you go back to earlier code (a revert, a stash, another branch): the last ten passes of each job are kept for 14 days, and a failure or a flaky pass on the same inputs ends one. Output is a line per job and, for failures, only the lines that matter; full logs stay in `.claude/state/logs/`.
 
 | Option | Meaning |
 |---|---|

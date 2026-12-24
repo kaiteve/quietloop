@@ -233,7 +233,7 @@ test("interrupted and previously failed runs are never reused as green", () => {
   } finally { cleanup(dir); }
 });
 
-test("A → B → A: a single remembered key per job means A runs again (documented; multi-key cache deferred)", () => {
+test("A → B → A: the pass on A is remembered, so going back to it is a skip", () => {
   const dir = makeRepo(TWO_JOBS, TWO_FILES);
   try {
     assert.equal(result(dir, "api"), "pass", "A");
@@ -241,8 +241,8 @@ test("A → B → A: a single remembered key per job means A runs again (documen
     writeFileSync(path.join(dir, "src/api/a.js"), "B\n");
     assert.equal(result(dir, "api"), "pass", "B");
     writeFileSync(path.join(dir, "src/api/a.js"), a);
-    assert.equal(result(dir, "api"), "pass", "A again: re-run, never an unverified skip");
-    assert.equal(count(dir), 3 + 1, "api ran three times, and web (same counter) once because its inputs never changed");
+    assert.equal(result(dir, "api"), "skip", "A again: these exact inputs passed");
+    assert.equal(count(dir), 2 + 1, "api ran twice, and web (same counter) once because its inputs never changed");
   } finally { cleanup(dir); }
 });
 

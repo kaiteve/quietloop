@@ -11,6 +11,11 @@ import {
   compareCounts
 } from "./chunk-FGELQRV4.js";
 import {
+  dropPass,
+  keepPass,
+  passOn
+} from "./chunk-BQ3NEGYT.js";
+import {
   matcher
 } from "./chunk-JDEINALN.js";
 import {
@@ -18,11 +23,11 @@ import {
   findBase,
   guardSettings,
   namedBase
-} from "./chunk-6IVYTTGX.js";
+} from "./chunk-7WDTFZK7.js";
 import {
   pinStatus,
   workflowFingerprint
-} from "./chunk-RJRTHY33.js";
+} from "./chunk-XQTJFSLU.js";
 import {
   flushInBackground,
   track
@@ -44,11 +49,11 @@ import {
 } from "./chunk-GILCV23U.js";
 import {
   loadProject
-} from "./chunk-TEUL3SFK.js";
+} from "./chunk-XYOTMGUL.js";
 import {
   adapterOptions,
   getAdapter
-} from "./chunk-2IEQJJ4P.js";
+} from "./chunk-6TMKYSPT.js";
 import {
   ERROR_PATTERNS,
   NOISE
@@ -560,7 +565,7 @@ async function check(root, opts, out = (l) => console.log(l)) {
   }
 }
 function movedInputs(root, project, run) {
-  const after = snapshot(root);
+  const after = run.after ?? snapshot(root);
   if (after.tree === run.snap.tree) return null;
   const jobs = run.json.gates.map((g) => g.name).filter((name) => {
     const job = project.jobs[name];
@@ -622,7 +627,7 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
   const results = [];
   let gateShown = 0;
   const plans = new Map(names.map((n) => [n, planJob(root, project, project.jobs[n], snap, changed, state)]));
-  const unseen = [...plans.values()].filter((p) => p.uncommittedOnly && state.passed[p.job.name] !== p.fullKey).map((p) => p.job.name);
+  const unseen = [...plans.values()].filter((p) => p.uncommittedOnly && !passOn(state, p.job.name, p.fullKey)).map((p) => p.job.name);
   if (unseen.length) say(`NOTE: ${unseen.join(", ")}: no full pass and no main branch to compare with, so only uncommitted changes were looked at. Run quietloop full once.`);
   const finishGate = (name, outcome, extra = {}) => {
     const { logChars, savedSecs, savedChars, shownChars, ...rest } = extra;
@@ -644,15 +649,20 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
   const deps = new Map(names.map((n) => [n, new Set(project.jobs[n].needs)]));
   for (let i = 1; i < steps.length; i++) for (const n of steps[i]) for (const prev of steps[i - 1]) if (prev !== n) deps.get(n).add(prev);
   const flakyJobs = [];
+  const clean = [];
   const stuck = [];
   const runJob = async (name, attempt, signal) => {
     const plan = plans.get(name);
     const job = plan.job;
     const last = state.last[name] ?? { secs: 0, logChars: 0 };
-    const cachedFull = !opts.force && state.passed[name] === plan.fullKey;
-    const cachedSlot = !opts.force && plan.key !== void 0 && state.passed[plan.slot] === plan.key;
+    const cachedFull = !opts.force && passOn(state, name, plan.fullKey);
+    const cachedSlot = !opts.force && plan.key !== void 0 && passOn(state, plan.slot, plan.key);
     if (attempt === 1 && (cachedFull || cachedSlot || plan.noChanges)) {
-      if (cachedFull) (state.fullPass ??= {})[name] = { tree: snap.tree, setup: plan.setup };
+      if (cachedFull) {
+        if (state.passed[name] !== plan.fullKey && cachedFull.proof) (state.proof ??= {})[name] = cachedFull.proof;
+        state.passed[name] = plan.fullKey;
+        (state.fullPass ??= {})[name] = { tree: snap.tree, setup: plan.setup };
+      }
       const why2 = cachedFull || cachedSlot ? "passed on this exact code" : "no related changes";
       const line2 = `  ${name.padEnd(pad)}  SKIP (${why2})`;
       say(line2);
@@ -689,6 +699,7 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
       const mine = flaky && !job.optional ? named(changedTests(root, change().since.commit, change().settings), earlier?.key === plan.key ? earlier.where : [], job.cwd) : [];
       if (mine.length) {
         delete state.passed[plan.slot];
+        dropPass(state, plan.slot, plan.key);
         if (!plan.slot.includes("@")) delete state.fullPass?.[name];
         state.red = { tree: snap.tree, jobs: [.../* @__PURE__ */ new Set([...state.red?.tree === snap.tree ? state.red.jobs : [], name])] };
         saveState(root, state);
@@ -699,14 +710,17 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
         journal.write({ type: "job-result", job: name, secs, tests, log: rel, failures: lines });
         return { status: "failed", detail: "flaky test changed on this branch", retryable: false };
       }
-      if (flaky) delete state.passed[plan.slot];
-      else {
+      if (flaky) {
+        delete state.passed[plan.slot];
+        dropPass(state, plan.slot, plan.key);
+      } else {
         state.passed[plan.slot] = plan.key;
         if (!plan.slot.includes("@")) (state.fullPass ??= {})[name] = { tree: snap.tree, setup: plan.setup };
       }
       if (flaky && !job.optional) flakyJobs.push(name);
       const narrowed = tests && !plan.slot.includes("@") ? compareCounts(root, state, name, tests, plan.command, findBase(root).commit, snap.tree) : void 0;
       if (!plan.slot.includes("@")) (state.proof ??= {})[name] = { key: plan.key, at: (/* @__PURE__ */ new Date()).toISOString(), secs, flaky: flaky || void 0, cmd: plan.command, exit: r.code, output: r.output, tests, tool: plan.tool, narrowed };
+      if (!flaky) clean.push({ job, slot: plan.slot, key: plan.key, at: (/* @__PURE__ */ new Date()).toISOString(), ...plan.slot.includes("@") ? {} : { proof: state.proof[name] } });
       delete state.failed[plan.slot];
       delete state.failedIn?.[plan.slot];
       if (state.red?.tree === snap.tree) {
@@ -727,6 +741,7 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
     }
     if (plan.key) {
       delete state.passed[plan.slot];
+      dropPass(state, plan.slot, plan.key);
       state.failed[plan.slot] = plan.key;
     }
     if (!plan.slot.includes("@")) delete state.fullPass?.[name];
@@ -774,6 +789,11 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
     signal: opts.signal,
     onEvent: (e) => journal.write(e.type === "job" ? { type: "job", job: e.job, state: e.state, attempt: e.attempt, reason: e.reason } : { type: "run-state", state: e.state })
   });
+  const after = clean.length ? snapshot(root) : void 0;
+  for (const { job, slot, ...pass } of clean) {
+    if (after.tree === snap.tree || jobKey(root, project, job, after).key === plans.get(job.name).fullKey) keepPass(state, slot, pass);
+    else dropPass(state, slot, pass.key);
+  }
   saveState(root, state);
   for (const f of failures) {
     const { since: since2 } = change();
@@ -878,7 +898,7 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
   record({ kind: "run", repo, profile: json.profile, mode, forced: opts.force, result, shownChars: Math.max(0, shown.total - gateShown) });
   track({ kind: "run", result, pass: tot.pass, fail: tot.fail, skip: tot.skip, secsRun: tot.secsRun, secsSaved: tot.secsSaved, rawChars: tot.rawChars, shownChars: shown.total });
   flushInBackground();
-  return { ok, json, snap };
+  return { ok, json, snap, after };
 }
 function writeResultFile(json) {
   const file = process.env.QUIETLOOP_MCP === "1" ? process.env.QUIETLOOP_RESULT_FILE : void 0;
@@ -940,7 +960,7 @@ function why(root, args) {
   for (const e of parts.env) console.log(`  env file: ${e.file} \u2192 ${e.hash}`);
   for (const v of parts.envVars ?? []) console.log(`  env var:  ${v.name} \u2192 ${v.hash} (hash of the value; the value is never shown)`);
   for (const k of parts.keyCommands) console.log(`  key cmd:  ${typeof k.command === "string" ? k.command : JSON.stringify(k.command)} \u2192 ${k.output.slice(0, 60)}`);
-  console.log(state.passed?.[name] === key ? "  status:   passed on these exact inputs, so it will be skipped" : "  status:   not passed on these inputs, so it will run");
+  console.log(passOn(state, name, key) ? "  status:   passed on these exact inputs, so it will be skipped" : "  status:   not passed on these inputs, so it will run");
 }
 var REVIEW_NOISE = ["**/*.md", "**/*.mdx", "docs/**", "**/package-lock.json", "**/yarn.lock", "**/pnpm-lock.yaml", "**/bun.lock", "**/bun.lockb", "**/Cargo.lock", "**/poetry.lock", "**/go.sum", "**/*.snap", "**/*.min.js", "**/*.min.css", "**/*.map"];
 var isReviewNoise = matcher(REVIEW_NOISE);

@@ -31,7 +31,7 @@ Upgrade effect: the key changed, so the first run after upgrading is a full run 
 - Claude Code and Codex live sessions: the MCP protocol is covered by tests, but a real agent session was not recorded.
 - Provider-billed token savings: not measured. All numbers in the repository are estimates (bytes ÷ 4) and are labelled so.
 - External adopters (10–15 developers): cannot be done from here.
-- Multi-key cache (A→B→A): the single-key behaviour is tested and documented; a multi-key cache is deferred until evidence shows it is needed.
+- Multi-key cache (A→B→A): the single-key behaviour is tested and documented; a multi-key cache is deferred until evidence shows it is needed. (Added later, in LW-15: the last ten passes of each job are kept for 14 days.)
 
 ## Known limits of the cache key (documented, not fixed)
 

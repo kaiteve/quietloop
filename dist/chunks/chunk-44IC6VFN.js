@@ -7,26 +7,29 @@ import {
   loadState,
   saveState,
   snapshot
-} from "./chunk-GDOESVFM.js";
+} from "./chunk-3QUXMWED.js";
 import {
   stuckIn
 } from "./chunk-PX63UOLH.js";
 import {
+  passOn
+} from "./chunk-BQ3NEGYT.js";
+import {
   findBase,
   guardSettings,
   namedBase
-} from "./chunk-6IVYTTGX.js";
+} from "./chunk-7WDTFZK7.js";
 import {
   pinStatus,
   workflowFingerprint
-} from "./chunk-RJRTHY33.js";
+} from "./chunk-XQTJFSLU.js";
 import {
   VERSION
 } from "./chunk-UWR2MYCX.js";
 import {
   loadProject,
   sha256
-} from "./chunk-TEUL3SFK.js";
+} from "./chunk-XYOTMGUL.js";
 import {
   readJUnit
 } from "./chunk-TXCGJIJR.js";
@@ -96,9 +99,10 @@ function buildReceipt(root, { base: ref, baseName, earlier = [], workflow } = {}
     const { key, command, tool } = jobKey(root, project, job, snap);
     const mandatory = !job.optional;
     const base2 = { name, command, tool, mandatory };
-    const proof = state.proof?.[name];
+    const pass = passOn(state, name, key);
+    const proof = state.proof?.[name]?.key === key ? state.proof[name] : pass?.proof;
     const flakyPass = proof?.key === key && Boolean(proof.flaky) && state.failed?.[name] !== key;
-    if (state.passed?.[name] === key || flakyPass) {
+    if (pass || flakyPass) {
       const known = proof?.key === key;
       return {
         ...base2,

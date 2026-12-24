@@ -13,6 +13,7 @@ import { stuckIn } from "./loop.js";
 import { execFileSync } from "node:child_process";
 import { readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { passOn } from "./passes.js";
 import { snapshot, loadState, saveState, jobKey } from "./gate.js";
 import { guard } from "./guard.js";
 import { findBase, guardSettings, namedBase } from "./guard-base.js";
@@ -125,10 +126,11 @@ export function buildReceipt(root: string, { base: ref, baseName, earlier = [], 
     const { key, command, tool } = jobKey(root, project, job, snap);
     const mandatory = !job.optional;
     const base = { name, command, tool, mandatory };
-    const proof = state.proof?.[name];
+    const pass = passOn(state, name, key);
+    const proof = state.proof?.[name]?.key === key ? state.proof[name] : pass?.proof;
     // A flaky pass is never cached (so not in `passed`), but it did pass on this code: the proof says so.
     const flakyPass = proof?.key === key && Boolean(proof.flaky) && state.failed?.[name] !== key;
-    if (state.passed?.[name] === key || flakyPass) {
+    if (pass || flakyPass) {
       // Evidence written before 0.8 has no exit code or output digest: those show as null, never as made-up values.
       const known = proof?.key === key;
       return {
