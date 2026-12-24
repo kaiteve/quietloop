@@ -792,7 +792,11 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
   const after = clean.length ? snapshot(root) : void 0;
   for (const { job, slot, ...pass } of clean) {
     if (after.tree === snap.tree || jobKey(root, project, job, after).key === plans.get(job.name).fullKey) keepPass(state, slot, pass);
-    else dropPass(state, slot, pass.key);
+    else {
+      dropPass(state, slot, pass.key);
+      if (state.passed[slot] === pass.key) delete state.passed[slot];
+      if (!slot.includes("@") && state.fullPass?.[job.name]?.tree === snap.tree) delete state.fullPass[job.name];
+    }
   }
   saveState(root, state);
   for (const f of failures) {

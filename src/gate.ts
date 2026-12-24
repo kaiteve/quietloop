@@ -876,7 +876,12 @@ async function runChecks(
   const after = clean.length ? snapshot(root) : undefined;
   for (const { job, slot, ...pass } of clean) {
     if (after!.tree === snap.tree || jobKey(root, project, job, after!).key === plans.get(job.name)!.fullKey) keepPass(state, slot, pass);
-    else dropPass(state, slot, pass.key);
+    else {
+      dropPass(state, slot, pass.key);
+      // Nor is it the latest pass, or what --changed compares with: undoing the edit would then be a skip.
+      if (state.passed[slot] === pass.key) delete state.passed[slot];
+      if (!slot.includes("@") && state.fullPass?.[job.name]?.tree === snap.tree) delete state.fullPass[job.name];
+    }
   }
   saveState(root, state);
 

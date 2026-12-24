@@ -6,6 +6,7 @@
 - **Fixed: the tamper guard and `review-scope` missed untracked files with non-ASCII names.** A skipped test in a new file called `naïve.test.js` was not reported.
 - **Setup for more stacks.** `quietloop init` and `quietloop setup` write `pnpm`, `yarn` or `bun` commands when the repo uses one of them (by its lockfile, else `packageManager`), and set up Go, Rust, Java (Maven, Gradle) and .NET projects. The pre-command hook recognises their raw check commands (`pnpm test`, `go test ./...`, `cargo test`, `dotnet test`, `mvn test`, ...).
 - **Going back to code that passed is a skip.** The last ten clean passes of each check are kept for 14 days with their evidence, not only the latest one, so a revert, a stash or a switch between branches does not run them again. A failure or a flaky pass on the same inputs ends an earlier pass.
+- **Fixed: undoing an edit made while a check ran could skip the check.** The pass was kept for the code from before the edit, which may never have passed, so with `--changed` going straight back to that code was a skip.
 
 ## 0.24.0
 

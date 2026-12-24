@@ -91,3 +91,26 @@ test("code edited while its check ran is not remembered as passed", () => {
     assert.equal(on(dir, "bad"), "fail", `never passed ${args.join()}`);
   })();
 });
+
+test("undoing an edit made while the check ran runs the check, also with no other run in between", () => {
+  const job = '{const fs=require("fs");if(fs.existsSync("fix")){fs.rmSync("fix");fs.writeFileSync("code.txt","good")}}\n' + CHECK;
+  for (const [first, then] of [[[], []], [["--changed"], []], [["--changed"], ["--changed"]]]) using({
+    ...FILES, "check.cjs": job, ".gitignore": `${FILES[".gitignore"]}fix\n`,
+    "quietloop.yml": FILES["quietloop.yml"].replace("check.cjs]\n", "check.cjs]\n    changed: { run: [node, check.cjs, '{files}'] }\n"),
+  }, (dir) => {
+    write(dir, "code.txt", "bad");
+    write(dir, "fix", "");
+    assert.equal(ql(dir, "full", ...first).status, 0);
+    assert.equal(on(dir, "bad", ...then), "fail", `never passed: ${first.join() || "full"}, then ${then.join() || "full"}`);
+  })();
+});
+
+test("a full pass on code edited meanwhile is not what --changed compares with", using({
+  ...FILES, "check.cjs": '{const fs=require("fs");if(fs.existsSync("fix")){fs.rmSync("fix");fs.writeFileSync("code.txt","good")}}\n' + CHECK,
+  ".gitignore": `${FILES[".gitignore"]}fix\n`, // no `changed` command: --changed runs the whole job
+}, (dir) => {
+  write(dir, "code.txt", "bad");
+  write(dir, "fix", "");
+  assert.equal(ql(dir, "full", "--changed").status, 0);
+  assert.equal(on(dir, "bad", "--changed"), "fail");
+}));
