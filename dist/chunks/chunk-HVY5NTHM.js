@@ -2,8 +2,13 @@
 import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
-  coveringJobs
-} from "./chunk-2KC77SLM.js";
+  maybeCheck,
+  stdinText
+} from "./chunk-BIEY6FIS.js";
+import {
+  coveringJobs,
+  leadingCd
+} from "./chunk-NKAXDMY6.js";
 import {
   check,
   formatFinding,
@@ -13,10 +18,10 @@ import {
   repoRoot,
   saveState,
   snapshot
-} from "./chunk-KOPVYBEW.js";
+} from "./chunk-GUUO5YGI.js";
 import {
   guardSettings
-} from "./chunk-7WDTFZK7.js";
+} from "./chunk-ZMDWZCCX.js";
 import {
   binPath
 } from "./chunk-UWR2MYCX.js";
@@ -29,14 +34,14 @@ import {
 
 // src/hook.ts
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 var MAX_ROUNDS = 3;
 var MARK = 'quietloop.mjs" hook';
 function readStdin() {
   try {
-    return JSON.parse(readFileSync(0, "utf8") || "{}");
+    return JSON.parse(stdinText() || "{}");
   } catch {
     return {};
   }
@@ -162,17 +167,30 @@ ${summary}` };
 ${summary}`
   };
 }
+var isFolder = (p) => {
+  try {
+    return statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+};
 function preCommand(input = readStdin()) {
-  const command = input.tool_input?.command;
+  if (!maybeCheck(input)) return null;
   const tool = input.tool_name;
-  if (tool !== "Bash" && tool !== "PowerShell" || typeof command !== "string") return null;
-  if (!/\b(p?npm|npx|yarn|bunx?|tsc|vitest|jest|eslint|pytest|ruff|go (test|vet|build)|cargo|dotnet|mvnw?|gradlew?)\b/.test(command)) return null;
-  const root = rootFor(input.cwd);
+  let command = String(input.tool_input?.command);
+  let cwd = input.cwd || process.cwd();
+  const cd = leadingCd(command, tool === "PowerShell");
+  if (cd) {
+    cwd = path.resolve(cwd, cd.dir);
+    if (!isFolder(cwd)) return null;
+    command = cd.rest;
+  }
+  const root = rootFor(cwd);
   if (!root || !configExists(root)) return null;
   const off = (h) => h?.enabled === false || h?.redirect === false;
   const committed = guardConfigAt(root, "HEAD");
   if (off(rawGuardConfig(root).hook) && (!committed || off(committed.hook))) return null;
-  const prefix = spawnSync("git", ["rev-parse", "--show-prefix"], { cwd: input.cwd || process.cwd(), encoding: "utf8" });
+  const prefix = spawnSync("git", ["rev-parse", "--show-prefix"], { cwd, encoding: "utf8" });
   if (prefix.status !== 0) return null;
   const jobs = coveringJobs(command, loadProject(root), root, prefix.stdout.trim());
   if (!jobs.length) return null;
@@ -181,7 +199,7 @@ function preCommand(input = readStdin()) {
     hookSpecificOutput: {
       hookEventName: "PreToolUse",
       permissionDecision: "deny",
-      permissionDecisionReason: `quietloop: nothing was run. This repo's checks cover that command, so run \`quietloop run ${jobs.join(" ")}\` instead: it skips what already passed and prints only failures. Run any other part of your command separately. If you need the raw command: ${raw}`
+      permissionDecisionReason: `quietloop: nothing was run. This repo's checks cover that command, so run \`${cd?.text ?? ""}quietloop run ${jobs.join(" ")}\` instead: it skips what already passed and prints only failures. Run any other part of your command separately. If you need the raw command: ${raw}`
     }
   };
 }

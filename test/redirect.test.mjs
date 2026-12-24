@@ -109,6 +109,51 @@ test("anything else runs: not covered, a different operation, or not a check", w
   assert.equal(ask(dir, "npm test", { tool: "Read" }), null);
 }));
 
+test("a command that first goes to one folder is judged by that folder and its config", withRepo((dir) => {
+  const web = path.join(dir, "web").replaceAll("\\", "/");
+  const stopped = {
+    "cd web && npm run lint": "cd web && quietloop run web-lint`",
+    "cd ./web; npm run lint 2>&1 | tail -5": "cd ./web; quietloop run web-lint`",
+    [`cd "${web}" && npm run lint`]: `cd "${web}" && quietloop run web-lint\``,
+    [`cd '${web}'\nnpm run lint`]: "quietloop run web-lint`",
+    "cd web && cat > a.txt <<'EOF'\ncd elsewhere\nEOF\nnpm run lint": "quietloop run web-lint`",
+  };
+  for (const [command, use] of Object.entries(stopped)) assert.ok(ask(dir, command)?.includes(use), `${command}: ${ask(dir, command)}`);
+  // From another repo, or from no repo at all.
+  const other = repo(null);
+  try { assert.ok(ask(other, `cd "${dir}" && npx tsc --noEmit`).includes("quietloop run types`")); } finally { rmSync(other, { recursive: true, force: true }); }
+  assert.ok(ask(tmpdir(), `cd "${dir}" && npm test`).includes("quietloop run unit`"));
+  assert.ok(ask(dir, "Set-Location web; npm run lint", { tool: "PowerShell" }).includes("quietloop run web-lint`"));
+  assert.ok(ask(dir, "cd .\\web; npm run lint", { tool: "PowerShell" }) || process.platform !== "win32");
+  for (const command of [
+    "cd web && npm run lint -- --fix",
+    "cd web && cd .. && npm run lint", // back at the root, where no job runs this script
+    "cd web && (cd .. && npm test)",
+    "cd $APP && npm test",
+    'cd "$APP" && npm test',
+    'cd "$(git rev-parse --show-toplevel)" && npm test',
+    "cd ~/app && npm test",
+    "cd - && npm test",
+    "cd we* && npm run lint",
+    "cd missing && npm test",
+    "cd web || npm test",
+    "(cd web && npm run lint)",
+    "npm install && cd web && npm run lint",
+    "cd web && QUIETLOOP_RAW=1 npm run lint",
+    `cd "${tmpdir().replaceAll("\\", "/")}" && npm test`, // no config there
+  ]) assert.equal(ask(dir, command), null, command);
+}));
+
+test("tsc with -p for the config it uses anyway is the same check; another config is not", withRepo((dir) => {
+  for (const c of ["npx tsc --noEmit -p .", "npx tsc -p tsconfig.json --noEmit", "tsc --noEmit --project ./tsconfig.json"]) assert.ok(ask(dir, c)?.includes("quietloop run types`"), c);
+  for (const c of ["npx tsc -p . --noEmit --watch", "npx tsc --noEmit -p web", "npx tsc -p .", "npx tsc --noEmit -p", "npx tsc --noEmit -p . -p web"]) assert.equal(ask(dir, c), null, c);
+}));
+
+test("a build is let through when something after it may use what it makes", withRepo((dir) => {
+  for (const c of ["npm run build", "npm run build 2>&1 | tail -8; echo done", "npm run build | grep -i error", "npm run build && npx tsc --noEmit"]) assert.ok(ask(dir, c)?.includes("make"), c);
+  for (const c of ["npm run build && npm run start", "npm run build 2>&1 | tail -8 && (timeout 900 npm run start > srv.log &)", "npm run build && node dist/cli.js", "npm run build && docker compose up -d"]) assert.equal(ask(dir, c), null, c);
+}, YML("  make:\n    adapter: npm-script\n    with: { script: build }\n")));
+
 test("legacy gates.json shell gates are covered too", withRepo((dir) => {
   assert.ok(ask(dir, "npm run lint").includes("quietloop run lint`"));
 }, JSON.stringify({ gates: { lint: "npm run lint" }, profiles: { quick: ["lint"] } }), ".claude/gates.json"));

@@ -8,14 +8,15 @@
 //   PreToolUse       → `quietloop hook pre-command`: a raw check command that a job covers is stopped before it
 //                      runs, with the quietloop command to use. QUIETLOOP_RAW=1 in front lets it through.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { check, hasState, loadState, saveState, snapshot, repoRoot } from "./gate.js";
 import { configExists, guardConfigAt, loadProject, rawGuardConfig } from "./config.js";
 import { guard, formatFinding } from "./guard.js";
 import { guardSettings } from "./guard-base.js";
-import { coveringJobs } from "./redirect.js";
+import { coveringJobs, leadingCd } from "./redirect.js";
+import { maybeCheck, stdinText } from "./precheck.js";
 import { binPath as packageBin } from "./meta.js";
 import type { HookConfig, SessionState, State } from "./types.js";
 
@@ -30,7 +31,7 @@ export const MAX_ROUNDS = 3;
 const MARK = "quietloop.mjs\" hook";
 
 export function readStdin(): HookInput {
-  try { return JSON.parse(readFileSync(0, "utf8") || "{}"); } catch { return {}; }
+  try { return JSON.parse(stdinText() || "{}"); } catch { return {}; }
 }
 
 function commitOf(root: string, ref: string): string | null {
@@ -161,19 +162,28 @@ export async function stop(input: HookInput = readStdin()): Promise<HookOutput> 
   };
 }
 
+const isFolder = (p: string): boolean => { try { return statSync(p).isDirectory(); } catch { return false; } };
+
 /** Returns the JSON that stops a raw check command before it runs, or null to let it run. */
 export function preCommand(input: HookInput = readStdin()): DenyOutput {
-  const command = input.tool_input?.command;
+  if (!maybeCheck(input)) return null; // cheap: most commands stop here
   const tool = input.tool_name;
-  if ((tool !== "Bash" && tool !== "PowerShell") || typeof command !== "string") return null;
-  if (!/\b(p?npm|npx|yarn|bunx?|tsc|vitest|jest|eslint|pytest|ruff|go (test|vet|build)|cargo|dotnet|mvnw?|gradlew?)\b/.test(command)) return null; // cheap: most commands stop here
-  const root = rootFor(input.cwd);
+  let command = String(input.tool_input?.command);
+  let cwd = input.cwd || process.cwd();
+  // `cd <folder> && npm test` is about that folder, which may be in another repo with its own config.
+  const cd = leadingCd(command, tool === "PowerShell");
+  if (cd) {
+    cwd = path.resolve(cwd, cd.dir);
+    if (!isFolder(cwd)) return null;
+    command = cd.rest;
+  }
+  const root = rootFor(cwd);
   if (!root || !configExists(root)) return null;
   // As with the auto-check, switching it off counts once that is committed.
   const off = (h: HookConfig | undefined): boolean => h?.enabled === false || h?.redirect === false;
   const committed = guardConfigAt(root, "HEAD");
   if (off(rawGuardConfig(root).hook) && (!committed || off(committed.hook))) return null;
-  const prefix = spawnSync("git", ["rev-parse", "--show-prefix"], { cwd: input.cwd || process.cwd(), encoding: "utf8" });
+  const prefix = spawnSync("git", ["rev-parse", "--show-prefix"], { cwd, encoding: "utf8" });
   if (prefix.status !== 0) return null;
   const jobs = coveringJobs(command, loadProject(root), root, prefix.stdout.trim());
   if (!jobs.length) return null;
@@ -182,7 +192,7 @@ export function preCommand(input: HookInput = readStdin()): DenyOutput {
     hookSpecificOutput: {
       hookEventName: "PreToolUse",
       permissionDecision: "deny",
-      permissionDecisionReason: `quietloop: nothing was run. This repo's checks cover that command, so run \`quietloop run ${jobs.join(" ")}\` instead: it skips what already passed and prints only failures. Run any other part of your command separately. If you need the raw command: ${raw}`,
+      permissionDecisionReason: `quietloop: nothing was run. This repo's checks cover that command, so run \`${cd?.text ?? ""}quietloop run ${jobs.join(" ")}\` instead: it skips what already passed and prints only failures. Run any other part of your command separately. If you need the raw command: ${raw}`,
     },
   };
 }

@@ -5,7 +5,7 @@ import {
   home,
   readMeta,
   writeMeta
-} from "./chunk-FBEUBOOK.js";
+} from "./chunk-OOJFQNHP.js";
 import {
   VERSION,
   binPath

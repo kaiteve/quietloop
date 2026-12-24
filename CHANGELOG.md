@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **The hook before shell commands costs almost nothing now.** For a command that is no check (most of them) it took about 0.35 s on top of starting Node; now it is about 0.03 s.
+- **Fewer checks slip past the hook.** `cd <folder> && npm test` is judged by that folder and its config, also in another repo, and `tsc --noEmit -p .` counts as the type check. A folder the shell has to work out (`cd $APP`) is still let through, and so is a build followed by something that may use its output (`npm run build && npm start`).
+- **The adoption figure in `quietloop report` is more accurate.** A run of a few named tests (`vitest run orders`) counts as a single-file run, and the report says how many raw runs were one part of a split suite.
 - **Faster runs, most of all with many new files.** The tamper guard and `review-scope` started one or two git processes for every untracked file; now the number does not grow with the files. A small run also starts fewer: finding the main branch, reading the committed config and comparing with HEAD take fewer calls. What is checked does not change.
 - **Fixed: the tamper guard and `review-scope` missed untracked files with non-ASCII names.** A skipped test in a new file called `naïve.test.js` was not reported.
 - **Setup for more stacks.** `quietloop init` and `quietloop setup` write `pnpm`, `yarn` or `bun` commands when the repo uses one of them (by its lockfile, else `packageManager`), and set up Go, Rust, Java (Maven, Gradle) and .NET projects. The pre-command hook recognises their raw check commands (`pnpm test`, `go test ./...`, `cargo test`, `dotnet test`, `mvn test`, ...).

@@ -14,8 +14,8 @@ import { logCommand } from "./log.js";
 import { buildReport, buildEfficiencyReport, efficiencyReport } from "./stats.js";
 import { savings, savingsText, savingsHtml } from "./savings.js";
 import { telemetryStatus, setTelemetry, flush } from "./telemetry.js";
-import { turnStart, stop, preCommand, installHooks, uninstallHooks, hooksInstalled, defaultSettingsPath, claudeDir, pluginEnabled, readStdin } from "./hook.js";
-import { pluginNotice, stepsAside } from "./plugin.js";
+import { hookCommand } from "./hook-main.js";
+import { installHooks, uninstallHooks, hooksInstalled, defaultSettingsPath, claudeDir, pluginEnabled } from "./hook.js";
 import { detectCommand, policyCommand, runsCommand, statusCommand, validateCommand, workflowsCommand } from "./commands.js";
 import { packageRoot, VERSION } from "./meta.js";
 
@@ -134,28 +134,7 @@ if (cmd === "--help" || cmd === "-h" || cmd === "help") {
     process.exit(2);
   }
 } else if (cmd === "hook") {
-  // Called by Claude Code. Never fail the agent because of quietloop itself.
-  try {
-    const input = readStdin();
-    const aside = stepsAside(args[1] ?? "", input.cwd); // an older hook in the user's settings does this one
-    if (args[1] === "turn-start") {
-      if (!aside) turnStart(input);
-      const notice = pluginNotice(input.cwd, input.session_id);
-      if (notice) process.stdout.write(JSON.stringify({ systemMessage: notice }));
-    }
-    else if (aside) { /* nothing to do */ }
-    else if (args[1] === "pre-command") {
-      const res = preCommand(input);
-      if (res) process.stdout.write(JSON.stringify(res));
-    }
-    else if (args[1] === "stop") {
-      const res = await stop(input);
-      if (res) process.stdout.write(JSON.stringify(res));
-    }
-  } catch (e) {
-    console.error(`quietloop hook: ${errMsg(e)}`);
-  }
-  process.exit(0);
+  await hookCommand(args[1]); // called by Claude Code
 } else if (cmd === "hooks") {
   const sub = args[1] ?? "status";
   const file = opt("--settings") ?? defaultSettingsPath();

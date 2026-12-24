@@ -50,6 +50,18 @@ function readEvents(sinceMs) {
 var RAW = /\b(npm (test|t)(?![\w:-])|npm run (verify|test|lint|build|type-?check|test:integration|test:component)(?![\w:-])|npx (vitest|tsc|eslint)\b|tsc --noEmit|pytest\b|ruff (check|format))/;
 var TEST_RUNNER = /\b(vitest|pytest|jest)\b|\bnpm (run )?test(:\w+)? --/;
 var TEST_TARGET = /^(?!-)(\S*[/\\]\S*|\S+\.(test|spec)\.[cm]?[jt]sx?|\S*test_\w*\.py|\S+_test\.py|\S+::\S+)$/;
+var VALUE_OPTION = /^(-c|-r|-p|-n|--config|--root|--dir|--project|--reporter|--outputFile|--shard|--maxWorkers|--testTimeout|--rootdir|--selectProjects)$/;
+var FILTER_OPTION = /^(-t|-k|-m|--testNamePattern|--testPathPatterns?)(=|$)/;
+function isTargeted(segment) {
+  if (!TEST_RUNNER.test(segment)) return false;
+  const words = segment.split(/\s+/).filter(Boolean);
+  const isValue = (i) => VALUE_OPTION.test(words[i - 1] ?? "");
+  if (words.some((w, i) => TEST_TARGET.test(w) && !isValue(i))) return true;
+  const runner = words.findIndex((w) => /^(vitest|jest|pytest)$/.test(w));
+  if (runner < 0) return false;
+  const filters = words.filter((w, i) => i > runner && !w.startsWith("-") && !isValue(i) && w !== "." && !(i === runner + 1 && w === "run"));
+  return filters.length > 0 || words.some((w, i) => i > runner && FILTER_OPTION.test(w));
+}
 function runnableText(cmd) {
   return cmd.replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2(?=\s*(\n|$|\)))/g, "<<_").replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, '""').replace(/\d*>>?&?\s*[^\s;&|)]+/g, " ");
 }
@@ -59,7 +71,7 @@ function classifyCommand(cmd) {
   let targeted = false;
   for (const s of segs) {
     if (!RAW.test(s)) continue;
-    if (TEST_RUNNER.test(s) && s.split(/\s+/).some((t) => TEST_TARGET.test(t))) {
+    if (isTargeted(s)) {
       targeted = true;
       continue;
     }
@@ -103,8 +115,10 @@ function adoption(sinceMs, projectsDir = path.join(homedir(), ".claude", "projec
             if (seen.has(c.id)) continue;
             seen.add(c.id);
           }
-          const kind = classifyCommand(String(c.input?.command ?? ""));
+          const command = String(c.input?.command ?? "");
+          const kind = classifyCommand(command);
           if (kind) out[kind]++;
+          if (kind === "raw" && /\s--shard[ =]/.test(runnableText(command))) out.sharded = (out.sharded ?? 0) + 1;
         }
       }
     }
@@ -172,7 +186,7 @@ function buildReport(days = 7, opts = {}) {
   L.push(`| Reviews | ${rc("needed")} needed, ${rc("optional")} optional, ${rc("already")} skipped (already reviewed) |`);
   L.push(`| Flaky checks spotted | ${gates.filter((g) => g.flaky).length} (passed on code they had just failed on) |`);
   L.push(`| Runs in changed-files mode | ${runs.filter((r) => r.mode === "changed").length} of ${runs.length} |`);
-  L.push(`| Agent adoption | ${adopt.quietloop} check commands through quietloop, ${adopt.raw} raw (${adoptPct}%); ${adopt.targeted ?? 0} single-file test runs not counted |`);
+  L.push(`| Agent adoption | ${adopt.quietloop} check commands through quietloop, ${adopt.raw} raw (${adoptPct}%)${adopt.sharded ? `, of which ${adopt.sharded} ran one part of a split suite` : ""}; ${adopt.targeted ?? 0} single-file test runs not counted |`);
   L.push("");
   L.push("## Per repo");
   L.push("");

@@ -3,10 +3,10 @@ import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
   detectAgent
-} from "./chunk-Y5HVQYGA.js";
+} from "./chunk-SGM2YPSC.js";
 import {
   home
-} from "./chunk-FBEUBOOK.js";
+} from "./chunk-OOJFQNHP.js";
 import {
   canonical,
   sha256
