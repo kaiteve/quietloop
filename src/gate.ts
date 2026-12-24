@@ -120,7 +120,7 @@ const USER_FRAME = /^\s+at\s.*:\d+:\d+\)?\s*$/;
 const isUserFrame = (l: string) => USER_FRAME.test(l) && !/node_modules|node:internal|\(<anonymous>\)/.test(l);
 const WITH_FRAME = /AssertionError|Error:|expected .* to /i;
 // A line that names a location or a failing test is its own problem and is never collapsed into "similar" lines.
-const NAMES_LOCATION = /[\\/]|\.(?:[cm]?[jt]sx?|py)\b|\(\d+,\d+\)|^\s*\d+:\d+\s|\bFAIL(?:ED)?\b|[×✗]|^\s*Failed\s|\berror (?:CS|VB|FS|MSB|NU|CA)\d+/;
+const NAMES_LOCATION = /[\\/]|\.(?:[cm]?[jt]sx?|py)\b|\(\d+,\d+\)|^\s*\d+:\d+\s|\bFAIL(?:ED)?\b|[×✗]|^\s*Failed\s|^\[ERROR\]\s{2,}\S|\berror (?:CS|VB|FS|MSB|NU|CA)\d+/;
 const collapsible = (l: string) => !NAMES_LOCATION.test(l);
 const similarKey = (l: string) => l.replace(/\d+/g, "#");
 

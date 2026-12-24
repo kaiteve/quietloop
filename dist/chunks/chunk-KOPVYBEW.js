@@ -6,7 +6,7 @@ import {
   failureIds,
   stuckIn,
   stuckLines
-} from "./chunk-PX63UOLH.js";
+} from "./chunk-6UDJYXPI.js";
 import {
   compareCounts
 } from "./chunk-FGELQRV4.js";
@@ -57,7 +57,7 @@ import {
 import {
   ERROR_PATTERNS,
   NOISE
-} from "./chunk-LD4UUQ2I.js";
+} from "./chunk-FEVYQNFY.js";
 import {
   cleanText,
   hiddenNote
@@ -169,7 +169,7 @@ function groupByFile(lines) {
 var USER_FRAME = /^\s+at\s.*:\d+:\d+\)?\s*$/;
 var isUserFrame = (l) => USER_FRAME.test(l) && !/node_modules|node:internal|\(<anonymous>\)/.test(l);
 var WITH_FRAME = /AssertionError|Error:|expected .* to /i;
-var NAMES_LOCATION = /[\\/]|\.(?:[cm]?[jt]sx?|py)\b|\(\d+,\d+\)|^\s*\d+:\d+\s|\bFAIL(?:ED)?\b|[×✗]|^\s*Failed\s|\berror (?:CS|VB|FS|MSB|NU|CA)\d+/;
+var NAMES_LOCATION = /[\\/]|\.(?:[cm]?[jt]sx?|py)\b|\(\d+,\d+\)|^\s*\d+:\d+\s|\bFAIL(?:ED)?\b|[×✗]|^\s*Failed\s|^\[ERROR\]\s{2,}\S|\berror (?:CS|VB|FS|MSB|NU|CA)\d+/;
 var collapsible = (l) => !NAMES_LOCATION.test(l);
 var similarKey = (l) => l.replace(/\d+/g, "#");
 function extractErrors(log, maxLines = DEFAULT_MAX_LINES) {

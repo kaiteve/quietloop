@@ -5,7 +5,7 @@ import {
   loadState,
   saveState,
   snapshot
-} from "./chunk-PFNR2CNP.js";
+} from "./chunk-KOPVYBEW.js";
 
 // src/blocked.ts
 var MAX_REASON = 500;

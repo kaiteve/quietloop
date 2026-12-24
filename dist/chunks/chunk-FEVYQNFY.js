@@ -28,8 +28,11 @@ var ERROR_PATTERNS = [
   // next build
   /\berror (?:CS|VB|FS|MSB|NU|CA)\d+/,
   /^\s*Failed\s+\S/,
-  /Assert\.\w+\(\) Failure|^\s*(?:Expected|Actual):/
+  /Assert\.\w+\(\) Failure|^\s*(?:Expected|Actual):/,
   // dotnet build / test
+  /^\[ERROR\]\s{2,}\S/,
+  /^\[ERROR\] .+\.(?:java|kt|scala|groovy):\[\d+,\d+\]/
+  // maven: a failing test in Surefire's list / compiler
 ];
 var NOISE = [/^\s+at\s/, /^\s*❯\s.*node_modules/, /node:internal\//];
 

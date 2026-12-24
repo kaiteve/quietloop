@@ -41,6 +41,13 @@ jobs:
       - run: npm test
         env:
           DO_NOT_TRACK: "1"
+      # The runner image has these installed. Once is enough: the other jobs test the same commands with stand-ins.
+      - name: Setup with the real Go, Rust, Java and .NET
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 24
+        run: node --test test/real-stacks.test.mjs
+        env:
+          DO_NOT_TRACK: "1"
+          QUIETLOOP_REAL_TOOLS: go,cargo,mvn,gradle,dotnet
 
   # quietloop checks itself through its own GitHub Action, the same way users run it.
   # The receipt is signed on pushes to master of the public repository: attestations are free there,
