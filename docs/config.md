@@ -138,3 +138,30 @@ Run one with `quietloop <workflow>` or `quietloop run <workflow>`. You can also 
 ## Secrets
 
 Values of environment variables whose names look secret (`TOKEN`, `SECRET`, `PASSWORD`, `API_KEY`, ...; 8 characters or longer) and common token shapes (GitHub, GitLab, npm, AWS, OpenAI/Anthropic keys, JWTs, private keys, passwords in URLs) are replaced with `[REDACTED]` in every log quietloop writes or shows, including while the log is being written.
+
+## The original `.claude/gates.json` format (still supported)
+
+Repositories set up with quietloop 0.8 or earlier keep working without changes. Gates are shell commands and profiles become workflows; both run on the same engine. When both files exist, `quietloop.yml` is used.
+
+```json
+{
+  "gates": {
+    "type-check": { "cmd": "npm run type-check", "inputs": ["**", "!**/*.md", "!docs/**"] },
+    "lint": {
+      "cmd": "npm run lint",
+      "inputs": ["**", "!**/*.md", "!docs/**"],
+      "changed": "npx eslint {files}",
+      "changedMatch": ["**/*.{ts,tsx,js,jsx,mjs,cjs}"]
+    },
+    "test": { "cmd": "npm test", "inputs": ["**", "!**/*.md", "!docs/**"] },
+    "build": { "cmd": "npm run build" }
+  },
+  "env": [".env.local"],
+  "profiles": {
+    "quick": [["type-check", "lint", "test"]],
+    "full": [["type-check", "lint", "test"], "build"]
+  },
+  "reviewTriggers": ["src/api/**", "**/*auth*"],
+  "hook": { "enabled": true, "profile": "quick", "changed": true }
+}
+```

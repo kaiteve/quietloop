@@ -53,7 +53,7 @@ Config and policy
   quietloop init [--yaml] [--force] [--agents] create the config from package.json / pyproject
                                                (--yaml: quietloop.yml; default .claude/gates.json);
                                                --agents adds the rules for any coding agent to AGENTS.md
-  quietloop setup [--yes] [--dry-run] [--no-run] [--settings <file>]
+  quietloop setup [--yes] [--dry-run] [--no-run] [--team] [--settings <file>]
                                                init + agent rules + Claude Code hooks in one step, after showing
                                                the changes; then runs the checks twice to show the cache
   quietloop validate [--json]                  validate the config; exit 1 if invalid or not the pinned policy

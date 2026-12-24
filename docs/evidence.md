@@ -4,6 +4,8 @@
 
 `quietloop receipt` reports which checks ran and passed on **exactly** the current code (the git tree, uncommitted changes included). It is **evidence of what ran**. It is not proof that the code is correct (checks only cover what they test), and a receipt file is not authority: anyone can edit JSON. `quietloop verify-receipt` re-hashes the code, so a receipt for other code is caught, but only a receipt made in CI and signed there (the GitHub Action with `attest: true`, checked with `gh attestation verify`) can be trusted by someone who doesn't control the machine that made it.
 
+If a run itself changes a job's inputs (a build that rewrites committed output), the jobs affected are run once more, so one command ends on the current code; `--changed` runs don't do this.
+
 ## Observed and claimed results
 
 Each check in a receipt says how quietloop knows its result:

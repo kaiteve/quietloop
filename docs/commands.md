@@ -2,6 +2,32 @@
 
 Exit codes, unless a command says otherwise: `0` success, `1` a check failed or the answer is "no" (findings, mismatch, not verified), `2` a usage or config problem, `130` cancelled with Ctrl+C.
 
+## All commands
+
+| Command | Description |
+|---|---|
+| `quietloop [<workflow>\|<job>...]` | Run workflows or jobs (default `quick`) |
+| `quietloop run <workflow\|job>...` | The same, with an explicit verb |
+| `quietloop why <job>` | Explain a job's cache key and whether it will be skipped |
+| `quietloop status [<run-id>]` · `quietloop runs` | Inspect one run · list recent runs |
+| `quietloop init [--yaml] [--agents] [--force]` | Create a configuration from `package.json`, `pyproject.toml`, or a Go, Rust, Java or .NET project |
+| `quietloop validate` · `quietloop workflows` · `quietloop detect` | Validate the configuration · list workflows and jobs · show what quietloop finds in the repository |
+| `quietloop policy [show\|pin\|unpin]` | Show or pin the check policy |
+| `quietloop guard [--base <ref>] [--json]` | List possible test or check tampering |
+| `quietloop receipt [--workflow <name>] [--base <ref>] [--out <file>] [--json\|--in-toto]` | Evidence of what ran on this exact code |
+| `quietloop verify-receipt <file>` | Check that a receipt was made for the current code |
+| `quietloop import <job> --junit <file> [--note <text>]` | Record a result run elsewhere, as a claim |
+| `quietloop review-scope [--base <ref>]` · `quietloop review-done` | Prepare a review diff and say whether a review is needed · mark the code as reviewed |
+| `quietloop ci [<workflow>] [--base <ref>] [--out <dir>] [--strict]` | Run in CI and write the receipt files |
+| `quietloop hooks install\|uninstall\|status` | Manage the Claude Code hooks |
+| `quietloop setup [--yes] [--dry-run] [--no-run] [--team]` | Init, agent rules and hooks in one step, then the first pass |
+| `quietloop doctor [--json]` | Check node, git, the config and the hooks; each problem prints its fix |
+| `quietloop mcp` · `quietloop install-skill` | Start the MCP server · install the Claude Code skill |
+| `quietloop report [--days N] [--efficiency] [--json]` · `quietloop telemetry on\|off\|status` | Local savings report (`--efficiency`: output reduction, estimated tokens avoided, cache hit rate, compared with the previous period) · anonymous usage statistics |
+| `quietloop savings [--days N] [--json] [--html] [--out <file>]` | What was saved per process and project, and what would have been used without quietloop |
+| `quietloop log <job> [--grep <text>] [--lines a-b] [--tail n]` | A bounded slice of a job's full log |
+| `quietloop digest --gh [<run-id>]\|--branch <name>\|--pr <n>\|<file\|->` | The distinct failures of a CI log |
+
 ## Running checks
 
 ### `quietloop [<workflow>|<job>...]` and `quietloop run <workflow|job>...`
@@ -18,6 +44,19 @@ Runs the named workflows or jobs (default `quick`). A job that already passed on
 | `--max-lines N` | Failure lines to show (1 to 1000, default 40). |
 
 Use `run` when a job or workflow name is also a command name (for example a job called `status`).
+
+**What a run does.** quietloop validates the configuration, waits if another run is active in the same repository, then moves each job through `QUEUED → RUNNING → SUCCEEDED | FAILED | CANCELLED` (or `BLOCKED` when a job it needs failed). After the first mandatory failure no new job starts; running jobs finish. Ctrl+C cancels the run and stops every child process.
+
+**After a run.** `quietloop status` shows the last run job by job (state, attempts, time, test counts, failure lines); `quietloop runs` lists recent runs. Both read the journal in `.claude/state/runs/`.
+
+**Exit codes**
+
+| Code | Meaning |
+|---|---|
+| `0` | Every mandatory job passed (optional jobs may have failed). |
+| `1` | A mandatory job failed or was blocked, or the check policy does not match its pin. |
+| `2` | A usage or configuration problem; nothing was run. |
+| `130` | Cancelled with Ctrl+C. |
 
 ### `quietloop why <job>`
 
@@ -36,6 +75,12 @@ One run from the journal: its state (`RUNNING`, `SUCCEEDED`, `FAILED`, `CANCELLE
 The last 20 runs in this repository, newest first.
 
 ## Config and policy
+
+### `quietloop setup [--yes] [--dry-run] [--no-run] [--team] [--settings <file>]`
+
+Shows what it will change (the config, the agent rules in `AGENTS.md`, `.claude/state/` in `.gitignore`, and the Claude Code hooks unless the plugin is on), asks, applies it, and runs the quick checks twice: the first pass, then what the cache skips. `--yes` applies without asking, `--dry-run` only shows, `--no-run` leaves the checks out.
+
+`--team` also adds the quietloop marketplace to the repo's `.claude/settings.json`, so teammates find the plugin; each of them still installs it with `claude plugin install quietloop@quietloop`. With the plugin on, setup offers this and never does it unasked. `--plugin` is what the plugin's `/quietloop:setup` passes: the hooks come from the plugin.
 
 ### `quietloop init [--yaml] [--force] [--agents]`
 

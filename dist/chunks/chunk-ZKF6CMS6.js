@@ -7,7 +7,13 @@ import {
   parseHookCommand,
   rootFor,
   usesQuietloop
-} from "./chunk-T4GA3KIE.js";
+} from "./chunk-UBOX432N.js";
+import {
+  detectConfig
+} from "./chunk-LJFRBOYM.js";
+import {
+  hasState
+} from "./chunk-QR6T3HZ7.js";
 import {
   VERSION,
   packageRoot
@@ -17,6 +23,7 @@ import {
 } from "./chunk-OOJFQNHP.js";
 
 // src/plugin.ts
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
 var EVENTS = { "turn-start": "UserPromptSubmit", stop: "Stop", "pre-command": "PreToolUse" };
@@ -74,20 +81,43 @@ function olderGlobal() {
   }
   return null;
 }
+var listIn = (file) => {
+  try {
+    const v = JSON.parse(readFileSync(file, "utf8"));
+    return Array.isArray(v) ? v.map(String) : [];
+  } catch {
+    return [];
+  }
+};
+function setupHint(cwd) {
+  const root = rootFor(cwd);
+  if (!root || hasState(root)) return null;
+  const file = path.join(home(), "setup-hints.json");
+  const told = listIn(file);
+  if (told.includes(root)) return null;
+  let checks;
+  try {
+    checks = Object.keys(detectConfig(root)?.gates ?? {});
+  } catch {
+    return null;
+  }
+  if (!checks.length) return null;
+  const common = spawnSync("git", ["rev-parse", "--git-common-dir"], { cwd: root, encoding: "utf8" });
+  const repo = common.status === 0 ? real(path.resolve(root, common.stdout.trim())) : root;
+  writeFileSync(file, JSON.stringify([.../* @__PURE__ */ new Set([...told, repo, root])].slice(-2e3)));
+  if (told.includes(repo)) return null;
+  return `quietloop: this repo has checks (${checks.join(", ")}), but quietloop is not set up here yet, so it does nothing. Type /quietloop:setup to see what it would change. This is shown once per repo.`;
+}
 function pluginNotice(cwd, sessionId = "default") {
-  if (!runsAsPlugin() || !usesQuietloop(cwd)) return null;
+  if (!runsAsPlugin()) return null;
+  if (!usesQuietloop(cwd)) return setupHint(cwd);
   const notes = [];
   if (Object.keys(EVENTS).some((sub) => stepsAside(sub, cwd))) notes.push(`older quietloop hooks in ${defaultSettingsPath()} are used instead of the plugin's. Run \`quietloop hooks uninstall\` to let the plugin take over.`);
   const old = olderGlobal();
   if (old) notes.push(`the \`quietloop\` command on your PATH is ${old}, older than the plugin (${VERSION}). Run \`npm install -g quietloop\` to update it, or \`npm uninstall -g quietloop\` to use the plugin's.`);
   if (!notes.length) return null;
   const file = path.join(home(), "plugin-notices.json");
-  let told = [];
-  try {
-    const v = JSON.parse(readFileSync(file, "utf8"));
-    if (Array.isArray(v)) told = v.map(String);
-  } catch {
-  }
+  const told = listIn(file);
   if (told.includes(sessionId)) return null;
   writeFileSync(file, JSON.stringify([...told, sessionId].slice(-50)));
   return `quietloop: ${notes.join("\nquietloop: ")}`;

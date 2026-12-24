@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **`/quietloop:setup` in the Claude Code plugin.** Shows what it would change in the repo, applies it after you agree, and runs the checks for the first time.
+- **The plugin says how to start.** In a repo that has checks but no quietloop config it shows one line, once per repo. Nothing is written to the repo.
+- **`quietloop setup --team`** adds the quietloop marketplace to the repo's `.claude/settings.json`, so teammates find the plugin. With the plugin on, setup offers it.
+- **Fixed: a failing `node --test` test was shown without its name.** Each failing test is now listed with its error.
+- **Fixed: `init` and `setup` took npm's placeholder `test` script for a check.** It always fails ("Error: no test specified"), so a new repo could never pass.
+- The README is shorter: the reference sections moved to `docs/`.
 - **Slow suites can be split.** `shards: 3` on a job runs it in three parts, `parallel: 2` two at a time. Each part is remembered on its own, so a run that was cut off continues with the parts that are left. The job passes only when every part passes, and a drop in the number of tests is measured over all parts together. See [Splitting a slow suite](docs/config.md#splitting-a-slow-suite).
 - **The hook before shell commands costs almost nothing now.** For a command that is no check (most of them) it took about 0.35 s on top of starting Node; now it is about 0.03 s.
 - **Fewer checks slip past the hook.** `cd <folder> && npm test` is judged by that folder and its config, also in another repo, and `tsc --noEmit -p .` counts as the type check. It follows `cd` only within the same repo or into a repo where quietloop has run before (remembered in `~/.quietloop/repos.json`), because the hook runs before anyone has allowed the command. A folder the shell has to work out (`cd $APP`) is still let through, and so is a build followed by something that may use its output (`npm run build && npm start`).

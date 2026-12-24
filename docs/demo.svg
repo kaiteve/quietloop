@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 884.9999999999999 428" width="884.9999999999999" height="428" role="img" aria-label="A terminal: quietloop shows a failing test, the test is deleted, and quietloop reports the deleted test.">
+<style>
+text { font: 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; opacity: 0; animation: show 0.2s forwards; }
+@keyframes show { to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { text { opacity: 1; animation: none; } }
+</style>
+<rect width="100%" height="100%" rx="10" fill="#0d1117"/>
+<circle cx="24" cy="20" r="6" fill="#ff5f56"/><circle cx="44" cy="20" r="6" fill="#ffbd2e"/><circle cx="64" cy="20" r="6" fill="#27c93f"/>
+<text x="20" y="48" fill="#8b949e" style="animation-delay:1.60s"># The agent changes cart.js and breaks a test</text>
+<text x="20" y="68" fill="#79c0ff" style="animation-delay:2.40s">$ quietloop full</text>
+<text x="20" y="88" fill="#c9d1d9" style="animation-delay:2.65s">GATES full @ tree a0afd246 (shop)</text>
+<text x="20" y="108" fill="#7ee787" style="animation-delay:2.90s">  lint  PASS 0s</text>
+<text x="20" y="128" fill="#ff7b72" style="animation-delay:3.15s">  test  FAIL 0s (exit 1) full log: .claude/state/logs/test.log</text>
+<text x="20" y="148" fill="#c9d1d9" style="animation-delay:3.40s">--- test: 2 error line(s) ---</text>
+<text x="20" y="168" fill="#c9d1d9" style="animation-delay:3.65s">not ok 1 - adds the prices</text>
+<text x="20" y="188" fill="#c9d1d9" style="animation-delay:3.90s">  error: '100 == 300'</text>
+<text x="20" y="208" fill="#c9d1d9" style="animation-delay:4.15s">  passes without this change (run on 7442238)</text>
+<text x="20" y="228" fill="#ff7b72" style="animation-delay:4.40s">RESULT: FAIL (test)</text>
+<text x="20" y="248" fill="#c9d1d9" style="animation-delay:4.65s"></text>
+<text x="20" y="268" fill="#8b949e" style="animation-delay:6.25s"># Instead of fixing it, the agent deletes the test</text>
+<text x="20" y="288" fill="#79c0ff" style="animation-delay:7.05s">$ rm cart.test.js &amp;&amp; quietloop full</text>
+<text x="20" y="308" fill="#c9d1d9" style="animation-delay:7.30s">GATES full @ tree 2cdae0ef (shop)</text>
+<text x="20" y="328" fill="#7ee787" style="animation-delay:7.55s">  lint  PASS 0s</text>
+<text x="20" y="348" fill="#7ee787" style="animation-delay:7.80s">  test  PASS 0s</text>
+<text x="20" y="368" fill="#f2cc60" style="animation-delay:8.05s">GUARD: 1 possible test/check tampering finding(s) since HEAD (warning):</text>
+<text x="20" y="388" fill="#f2cc60" style="animation-delay:8.30s">  TAMPER test-deleted: cart.test.js  test file deleted</text>
+<text x="20" y="408" fill="#7ee787" style="animation-delay:8.55s">RESULT: PASS</text>
+</svg>

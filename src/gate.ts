@@ -7,7 +7,7 @@
 // State (gitignored): <repo>/.claude/state/{gates.json,logs/,reports/,runs/,review.diff}
 
 import { cleanText, hiddenNote } from "./display.js";
-import { ERROR_PATTERNS, NOISE } from "./patterns.js";
+import { ERROR_PATTERNS, NODE_TEST, NODE_TEST_NOISE, NOISE } from "./patterns.js";
 import { advance, failureIds, stuckIn, stuckLines, type FailureId, type Stuck } from "./loop.js";
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
@@ -122,7 +122,7 @@ const USER_FRAME = /^\s+at\s.*:\d+:\d+\)?\s*$/;
 const isUserFrame = (l: string) => USER_FRAME.test(l) && !/node_modules|node:internal|\(<anonymous>\)/.test(l);
 const WITH_FRAME = /AssertionError|Error:|expected .* to /i;
 // A line that names a location or a failing test is its own problem and is never collapsed into "similar" lines.
-const NAMES_LOCATION = /[\\/]|\.(?:[cm]?[jt]sx?|py)\b|\(\d+,\d+\)|^\s*\d+:\d+\s|\bFAIL(?:ED)?\b|[×✗]|^\s*Failed\s|^\[ERROR\]\s{2,}\S|\berror (?:CS|VB|FS|MSB|NU|CA)\d+/;
+const NAMES_LOCATION = /[\\/]|\.(?:[cm]?[jt]sx?|py)\b|\(\d+,\d+\)|^\s*\d+:\d+\s|\bFAIL(?:ED)?\b|[×✗✖]|^\s*not ok \d|^\s*Failed\s|^\[ERROR\]\s{2,}\S|\berror (?:CS|VB|FS|MSB|NU|CA)\d+/;
 const collapsible = (l: string) => !NAMES_LOCATION.test(l);
 const similarKey = (l: string) => l.replace(/\d+/g, "#");
 
@@ -135,12 +135,12 @@ export function extractErrors(log: string, maxLines = DEFAULT_MAX_LINES): Extrac
   const repeats = new Map<string, number>();
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (!line.trim() || NOISE.some((n) => n.test(line))) continue;
+    if (!line.trim() || NODE_TEST_NOISE.test(line) || NOISE.some((n) => n.test(line))) continue;
     const isHeader = ERROR_PATTERNS[2].test(line);
     if (isHeader) {
       // keep an eslint file header only if the next line is an eslint error
       if (!/^\s*\d+:\d+\s+error/.test(lines[i + 1] ?? "")) continue;
-    } else if (!ERROR_PATTERNS.some((p, idx) => idx !== 2 && p.test(line))) continue;
+    } else if (!ERROR_PATTERNS.some((p, idx) => idx !== 2 && p.test(line)) && !NODE_TEST.some((p) => p.test(line))) continue;
     const key = line.trim();
     if (index.has(key)) { repeats.set(key, (repeats.get(key) ?? 1) + 1); continue; }
     index.set(key, picked.length);

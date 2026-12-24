@@ -9,7 +9,7 @@ import {
   detectYaml,
   init,
   packageManager
-} from "./chunks/chunk-R4NTW65Q.js";
+} from "./chunks/chunk-LJFRBOYM.js";
 import "./chunks/chunk-L22OLKFO.js";
 import "./chunks/chunk-XML63HOA.js";
 import "./chunks/chunk-P7TIDMV6.js";

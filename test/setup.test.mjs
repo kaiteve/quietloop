@@ -86,3 +86,49 @@ test("a failing first run is shown with its failures and exits 1", using((dir, s
   assert.match(r.stdout, /first run:\s+FAIL/i);
   assert.match(r.stdout, /boom/);
 }));
+
+const project = (dir) => path.join(dir, ".claude", "settings.json");
+const MARKET = { source: { source: "github", repo: "litsense-labs/quietloop" } };
+
+test("--plugin leaves the hooks to the plugin and offers the marketplace, which --team adds", using((dir, settings) => {
+  const shown = setup(dir, settings, "--plugin", "--dry-run");
+  assert.doesNotMatch(shown.stdout, /hooks/i);
+  assert.match(shown.stdout, /optional.*--team/i);
+  assert.equal(existsSync(project(dir)), false);
+
+  setup(dir, settings, "--plugin", "--yes", "--no-run");
+  assert.equal(existsSync(settings), false, "no hooks");
+  assert.equal(existsSync(project(dir)), false, "--yes alone does not change the shared settings");
+
+  writeFileSync(project(dir), JSON.stringify({ model: "x", extraKnownMarketplaces: { other: MARKET } }));
+  const r = setup(dir, settings, "--plugin", "--team", "--yes", "--no-run");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(project(dir), "utf8")), { model: "x", extraKnownMarketplaces: { other: MARKET, quietloop: MARKET } });
+  assert.doesNotMatch(setup(dir, settings, "--plugin", "--dry-run").stdout, /--team/, "already there");
+}));
+
+test("the marketplace is not offered without the plugin", using((dir, settings) => {
+  assert.doesNotMatch(setup(dir, settings, "--dry-run").stdout, /--team/);
+}));
+
+test("--team with unreadable project settings changes nothing at all", using((dir, settings) => {
+  mkdirSync(path.join(dir, ".claude"));
+  for (const text of ["{ broken", "[]", "{\"extraKnownMarketplaces\": []}"]) {
+    writeFileSync(project(dir), text);
+    const r = setup(dir, settings, "--plugin", "--team", "--yes", "--no-run");
+    assert.equal(r.status, 2, text);
+    assert.match(r.stderr, /settings\.json/);
+    assert.equal(readFileSync(project(dir), "utf8"), text);
+    assert.equal(existsSync(path.join(dir, "AGENTS.md")), false);
+  }
+}));
+
+test("npm's placeholder test script is not taken for a check", using((dir, settings) => {
+  const scripts = { test: "echo \"Error: no test specified\" && exit 1" };
+  writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "demo", scripts }));
+  assert.equal(setup(dir, settings, "--yes").status, 2);
+  writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "demo", scripts: { ...scripts, lint: "node -e 0", "test:unit": "node -e 0" } }));
+  const r = setup(dir, settings, "--yes");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(JSON.parse(readFileSync(path.join(dir, ".claude", "gates.json"), "utf8")).gates.test.cmd, "npm run test:unit");
+}));

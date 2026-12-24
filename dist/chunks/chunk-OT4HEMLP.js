@@ -4,13 +4,13 @@ const require = __qlCreateRequire(import.meta.url);
 import {
   pluginNotice,
   stepsAside
-} from "./chunk-44N5GCJ6.js";
+} from "./chunk-ZKF6CMS6.js";
 import {
   preCommand,
   readStdin,
   stop,
   turnStart
-} from "./chunk-T4GA3KIE.js";
+} from "./chunk-UBOX432N.js";
 
 // src/hook-main.ts
 async function hookCommand(event) {
@@ -23,7 +23,8 @@ async function hookCommand(event) {
     const aside = stepsAside(event ?? "", input.cwd);
     if (event === "turn-start") {
       if (!aside) turnStart(input);
-      const notice = pluginNotice(input.cwd, input.session_id);
+      const settingUp = /^\s*\/quietloop:setup\b/.test(String(input.prompt ?? ""));
+      const notice = settingUp ? null : pluginNotice(input.cwd, input.session_id);
       if (notice) print({ systemMessage: notice });
     } else if (aside) {
     } else if (event === "pre-command") print(preCommand(input));

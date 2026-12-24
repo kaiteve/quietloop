@@ -3,7 +3,7 @@ import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
   stuckLines
-} from "./chunk-6UDJYXPI.js";
+} from "./chunk-MUGM5OJI.js";
 
 // src/render.ts
 var DETAILS = ["compact", "standard", "detailed", "full"];

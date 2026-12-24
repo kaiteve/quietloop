@@ -6,7 +6,7 @@ import {
   MAX_LINES,
   renderCompact,
   structured
-} from "./chunk-Y6XBGDNJ.js";
+} from "./chunk-5PY4QBAW.js";
 import {
   VERSION,
   binPath
