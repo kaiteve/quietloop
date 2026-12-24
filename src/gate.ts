@@ -26,6 +26,7 @@ import { runGraph, type EngineJob, type JobOutcome, type RunState } from "./engi
 import { Journal, acquireLock, markInterrupted } from "./journal.js";
 import { pinStatus, workflowFingerprint } from "./policy.js";
 import { matcher } from "./glob.js";
+import { rememberRepo } from "./known-repos.js";
 import { compareCounts } from "./narrowed.js";
 import { changedTests, failedIn, named } from "./flaky.js";
 import { atCommit } from "./before.js";
@@ -586,6 +587,7 @@ export interface CheckJson {
 /** Runs the checks. `out(line)` receives the human summary; returns { ok, json } and never exits the process. */
 export async function check(root: string, opts: CheckOptions, out: (l: string) => void = (l) => console.log(l)): Promise<{ ok: boolean; json: CheckJson }> {
   const project = loadProject(root);
+  rememberRepo(root);
   const steps = planSteps(project, opts.targets);
   // Dependency resolution: a job's `needs` run first even when the workflow doesn't list them.
   const inRun = new Set<string>();

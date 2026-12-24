@@ -10,6 +10,29 @@ const only = (args: string[], allowed: RegExp): boolean => args.every((a) => all
 // Words after pnpm or yarn that are their own commands, never a script of the project.
 const PM_COMMAND = /^(add|audit|config|create|dlx|exec|help|i|import|info|init|install|licenses|link|list|ls|outdated|pack|patch|prune|publish|rebuild|remove|rm|store|un|uninstall|unlink|up|update|upgrade|why|x)$/;
 
+/** tsc's arguments without a `-p` that names the config it uses anyway. */
+const withoutDefaultProject = (args: string[]): string[] => {
+  const i = args.findIndex((a) => a === "-p" || a === "--project");
+  return i >= 0 && /^(\.|(\.\/)?tsconfig\.json)$/.test(args[i + 1] ?? "") ? args.toSpliced(i, 2) : args;
+};
+
+// The first word after `cd`: in quotes, or plain. A plain one has nothing the shell would work out, and it doesn't start
+// with an option or the home folder. A backslash is an escape in Bash and a path separator in PowerShell.
+const CD_BASH = /^\s*(?:cd|pushd)\s+(?:"([^"`$]+)"|'([^']+)'|((?![-~])[^\s"'`$;&|<>()*?{}[\]\\]+))[ \t]*(?:&&|;|\r?\n)\s*/;
+const CD_POWERSHELL = /^\s*(?:cd|pushd|set-location)\s+(?:"([^"`$]+)"|'([^']+)'|((?![-~])[^\s"'`$;&|<>()*?{}[\]]+))[ \t]*(?:&&|;|\r?\n)\s*/i;
+
+/**
+ * For a command that starts by going to one plainly written folder: that folder, the rest of the command, and the start
+ * as it was written. Null for anything else: then where the rest runs is not known.
+ */
+export function leadingCd(command: string, powershell = false): { dir: string; rest: string; text: string } | null {
+  const m = (powershell ? CD_POWERSHELL : CD_BASH).exec(command);
+  if (!m) return null;
+  let dir = (m[1] ?? m[2] ?? m[3])!;
+  if (process.platform === "win32" && !powershell) dir = dir.replace(/^\/([A-Za-z])(\/|$)/, "$1:/"); // Git Bash: /d/work is D:/work
+  return { dir, rest: command.slice(m[0].length), text: `${m[0].trim()} ` };
+}
+
 /** A comparable name for one simple command (`script:test`, `tool:tsc`), or null. */
 function keyOf(words: string[]): string | null {
   let w = words.slice();
@@ -41,7 +64,7 @@ function keyOf(words: string[]): string | null {
   if (tool === "dotnet") return args[0] === "test" && only(args.slice(1), /^--nologo$/) ? "tool:dotnet-test" : null;
   if (tool === "mvn" || tool === "mvnw") return args.includes("test") && only(args, /^(test|-B|--batch-mode|-q|--quiet|-ntp|--no-transfer-progress)$/) ? "tool:mvn-test" : null;
   if (tool === "gradle" || tool === "gradlew") return args.includes("test") && only(args, /^(test|-q|--quiet|--console=plain)$/) ? "tool:gradle-test" : null;
-  if (tool === "tsc") return args.includes("--noEmit") && only(args, /^(--noEmit|--pretty|false)$/) ? "tool:tsc" : null;
+  if (tool === "tsc") return args.includes("--noEmit") && only(withoutDefaultProject(args), /^(--noEmit|--pretty|false)$/) ? "tool:tsc" : null;
   if (tool === "vitest") return only(args, /^run$/) ? "tool:vitest" : null;
   if (tool === "jest") return only(args, /^--ci$/) ? "tool:jest" : null;
   if (tool === "eslint") return only(args, /^\.$/) ? "tool:eslint" : null;
@@ -82,6 +105,10 @@ function jobKeys(job: Job): Array<string | null> {
 
 const folder = (p: string | undefined): string => (p ?? "").replace(/\\/g, "/").replace(/^\.(\/|$)/, "").replace(/\/$/, "");
 
+const BUILDS = /^(script:build(:.*)?|tool:(go|cargo)-build(-all)?)$/;
+/** Commands that only look at output, or change nothing that a build made. */
+const LOOKS = /^(tail|head|grep|rg|sed|awk|cut|sort|uniq|wc|tee|cat|echo|printf|true|exit|select-object|select-string|out-null|write-output|write-host)$/i;
+
 /** The jobs that cover the raw checks in `command`, run from `cwd` (repo-relative). Empty: let it run. */
 export function coveringJobs(command: string, project: Project, root: string, cwd: string): string[] {
   if (command.includes("QUIETLOOP_RAW")) return [];
@@ -91,11 +118,11 @@ export function coveringJobs(command: string, project: Project, root: string, cw
   const here = Object.values(project.jobs)
     .filter((j) => folder(j.cwd) === folder(cwd))
     .map((j) => ({ name: j.name, keys: new Set(jobKeys(j).flatMap((k) => expand(k, dir))) }));
-  const found = new Set<string>();
-  for (const words of parts) {
+  const covering = parts.map((words) => {
     const keys = expand(keyOf(words), dir);
-    const job = here.find((j) => keys.some((k) => j.keys.has(k)));
-    if (job) found.add(job.name);
-  }
-  return [...found];
+    return here.find((j) => keys.some((k) => j.keys.has(k)))?.name;
+  });
+  // What follows a build may use what it makes (`npm run build && npm start`), and a skipped build makes nothing.
+  const outputUsed = (i: number): boolean => BUILDS.test(keyOf(parts[i]!) ?? "") && parts.some((w, k) => k > i && !covering[k] && !LOOKS.test(w[0]!));
+  return [...new Set(covering.filter((name, i) => name !== undefined && !outputUsed(i)))] as string[];
 }

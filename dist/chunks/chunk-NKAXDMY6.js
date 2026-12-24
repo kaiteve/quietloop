@@ -3,13 +3,26 @@ import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
   runnableText
-} from "./chunk-FBEUBOOK.js";
+} from "./chunk-OOJFQNHP.js";
 
 // src/redirect.ts
 import { readFileSync } from "node:fs";
 import path from "node:path";
 var only = (args, allowed) => args.every((a) => allowed.test(a));
 var PM_COMMAND = /^(add|audit|config|create|dlx|exec|help|i|import|info|init|install|licenses|link|list|ls|outdated|pack|patch|prune|publish|rebuild|remove|rm|store|un|uninstall|unlink|up|update|upgrade|why|x)$/;
+var withoutDefaultProject = (args) => {
+  const i = args.findIndex((a) => a === "-p" || a === "--project");
+  return i >= 0 && /^(\.|(\.\/)?tsconfig\.json)$/.test(args[i + 1] ?? "") ? args.toSpliced(i, 2) : args;
+};
+var CD_BASH = /^\s*(?:cd|pushd)\s+(?:"([^"`$]+)"|'([^']+)'|((?![-~])[^\s"'`$;&|<>()*?{}[\]\\]+))[ \t]*(?:&&|;|\r?\n)\s*/;
+var CD_POWERSHELL = /^\s*(?:cd|pushd|set-location)\s+(?:"([^"`$]+)"|'([^']+)'|((?![-~])[^\s"'`$;&|<>()*?{}[\]]+))[ \t]*(?:&&|;|\r?\n)\s*/i;
+function leadingCd(command, powershell = false) {
+  const m = (powershell ? CD_POWERSHELL : CD_BASH).exec(command);
+  if (!m) return null;
+  let dir = m[1] ?? m[2] ?? m[3];
+  if (process.platform === "win32" && !powershell) dir = dir.replace(/^\/([A-Za-z])(\/|$)/, "$1:/");
+  return { dir, rest: command.slice(m[0].length), text: `${m[0].trim()} ` };
+}
 function keyOf(words) {
   let w = words.slice();
   while (w.length && /^(\w+=\S*|export|command|exec|time)$/.test(w[0])) w.shift();
@@ -39,7 +52,7 @@ function keyOf(words) {
   if (tool === "dotnet") return args[0] === "test" && only(args.slice(1), /^--nologo$/) ? "tool:dotnet-test" : null;
   if (tool === "mvn" || tool === "mvnw") return args.includes("test") && only(args, /^(test|-B|--batch-mode|-q|--quiet|-ntp|--no-transfer-progress)$/) ? "tool:mvn-test" : null;
   if (tool === "gradle" || tool === "gradlew") return args.includes("test") && only(args, /^(test|-q|--quiet|--console=plain)$/) ? "tool:gradle-test" : null;
-  if (tool === "tsc") return args.includes("--noEmit") && only(args, /^(--noEmit|--pretty|false)$/) ? "tool:tsc" : null;
+  if (tool === "tsc") return args.includes("--noEmit") && only(withoutDefaultProject(args), /^(--noEmit|--pretty|false)$/) ? "tool:tsc" : null;
   if (tool === "vitest") return only(args, /^run$/) ? "tool:vitest" : null;
   if (tool === "jest") return only(args, /^--ci$/) ? "tool:jest" : null;
   if (tool === "eslint") return only(args, /^\.$/) ? "tool:eslint" : null;
@@ -73,21 +86,23 @@ function jobKeys(job) {
   return Object.keys(o).length ? [] : [`tool:${e.adapter}`];
 }
 var folder = (p) => (p ?? "").replace(/\\/g, "/").replace(/^\.(\/|$)/, "").replace(/\/$/, "");
+var BUILDS = /^(script:build(:.*)?|tool:(go|cargo)-build(-all)?)$/;
+var LOOKS = /^(tail|head|grep|rg|sed|awk|cut|sort|uniq|wc|tee|cat|echo|printf|true|exit|select-object|select-string|out-null|write-output|write-host)$/i;
 function coveringJobs(command, project, root, cwd) {
   if (command.includes("QUIETLOOP_RAW")) return [];
   const parts = segments(command);
   if (parts.some((w) => /^(cd|pushd|set-location)$/i.test(w[0]))) return [];
   const dir = path.join(root, folder(cwd));
   const here = Object.values(project.jobs).filter((j) => folder(j.cwd) === folder(cwd)).map((j) => ({ name: j.name, keys: new Set(jobKeys(j).flatMap((k) => expand(k, dir))) }));
-  const found = /* @__PURE__ */ new Set();
-  for (const words of parts) {
+  const covering = parts.map((words) => {
     const keys = expand(keyOf(words), dir);
-    const job = here.find((j) => keys.some((k) => j.keys.has(k)));
-    if (job) found.add(job.name);
-  }
-  return [...found];
+    return here.find((j) => keys.some((k) => j.keys.has(k)))?.name;
+  });
+  const outputUsed = (i) => BUILDS.test(keyOf(parts[i]) ?? "") && parts.some((w, k) => k > i && !covering[k] && !LOOKS.test(w[0]));
+  return [...new Set(covering.filter((name, i) => name !== void 0 && !outputUsed(i)))];
 }
 
 export {
+  leadingCd,
   coveringJobs
 };

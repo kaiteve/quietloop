@@ -15,7 +15,9 @@ import { check, hasState, loadState, saveState, snapshot, repoRoot } from "./gat
 import { configExists, guardConfigAt, loadProject, rawGuardConfig } from "./config.js";
 import { guard, formatFinding } from "./guard.js";
 import { guardSettings } from "./guard-base.js";
-import { coveringJobs } from "./redirect.js";
+import { coveringJobs, leadingCd } from "./redirect.js";
+import { placeIn, rememberRepo } from "./known-repos.js";
+import { maybeCheck, stdinText } from "./precheck.js";
 import { binPath as packageBin } from "./meta.js";
 import type { HookConfig, SessionState, State } from "./types.js";
 
@@ -30,7 +32,7 @@ export const MAX_ROUNDS = 3;
 const MARK = "quietloop.mjs\" hook";
 
 export function readStdin(): HookInput {
-  try { return JSON.parse(readFileSync(0, "utf8") || "{}"); } catch { return {}; }
+  try { return JSON.parse(stdinText() || "{}"); } catch { return {}; }
 }
 
 function commitOf(root: string, ref: string): string | null {
@@ -75,6 +77,7 @@ export function turnStart(input: HookInput = readStdin()): void {
     saveState(root, state);
     return;
   }
+  rememberRepo(root);
   s.turnTree = snapshot(root).tree;
   s.turnHead = commitOf(root, "HEAD") ?? undefined;
   s.guardKeys = findings(root, startOf(root, s)).map((f) => f.key ?? ""); // findings that existed before this turn are not the agent's doing
@@ -161,28 +164,34 @@ export async function stop(input: HookInput = readStdin()): Promise<HookOutput> 
   };
 }
 
+
 /** Returns the JSON that stops a raw check command before it runs, or null to let it run. */
 export function preCommand(input: HookInput = readStdin()): DenyOutput {
-  const command = input.tool_input?.command;
+  if (!maybeCheck(input)) return null; // cheap: most commands stop here
   const tool = input.tool_name;
-  if ((tool !== "Bash" && tool !== "PowerShell") || typeof command !== "string") return null;
-  if (!/\b(p?npm|npx|yarn|bunx?|tsc|vitest|jest|eslint|pytest|ruff|go (test|vet|build)|cargo|dotnet|mvnw?|gradlew?)\b/.test(command)) return null; // cheap: most commands stop here
-  const root = rootFor(input.cwd);
-  if (!root || !configExists(root)) return null;
+  let command = String(input.tool_input?.command);
+  const cwd = input.cwd || process.cwd();
+  const own = rootFor(cwd);
+  const shown = own ? spawnSync("git", ["rev-parse", "--show-prefix"], { cwd, encoding: "utf8" }) : null;
+  const session = own && shown?.status === 0 ? { root: own, prefix: shown.stdout.trim(), cwd } : null;
+  // `cd <folder> && npm test` is about that folder, which may be in another repo with its own config.
+  const cd = leadingCd(command, tool === "PowerShell");
+  const place = cd ? placeIn(path.resolve(cwd, cd.dir), session) : session;
+  if (!place || !configExists(place.root)) return null;
+  const { root, prefix } = place;
+  if (cd) command = cd.rest;
   // As with the auto-check, switching it off counts once that is committed.
   const off = (h: HookConfig | undefined): boolean => h?.enabled === false || h?.redirect === false;
   const committed = guardConfigAt(root, "HEAD");
   if (off(rawGuardConfig(root).hook) && (!committed || off(committed.hook))) return null;
-  const prefix = spawnSync("git", ["rev-parse", "--show-prefix"], { cwd: input.cwd || process.cwd(), encoding: "utf8" });
-  if (prefix.status !== 0) return null;
-  const jobs = coveringJobs(command, loadProject(root), root, prefix.stdout.trim());
+  const jobs = coveringJobs(command, loadProject(root), root, prefix);
   if (!jobs.length) return null;
   const raw = tool === "PowerShell" ? "$env:QUIETLOOP_RAW=1; <command>" : "QUIETLOOP_RAW=1 <command>";
   return {
     hookSpecificOutput: {
       hookEventName: "PreToolUse",
       permissionDecision: "deny",
-      permissionDecisionReason: `quietloop: nothing was run. This repo's checks cover that command, so run \`quietloop run ${jobs.join(" ")}\` instead: it skips what already passed and prints only failures. Run any other part of your command separately. If you need the raw command: ${raw}`,
+      permissionDecisionReason: `quietloop: nothing was run. This repo's checks cover that command, so run \`${cd?.text ?? ""}quietloop run ${jobs.join(" ")}\` instead: it skips what already passed and prints only failures. Run any other part of your command separately. If you need the raw command: ${raw}`,
     },
   };
 }

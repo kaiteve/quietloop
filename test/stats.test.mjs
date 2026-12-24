@@ -102,6 +102,21 @@ test("classifyCommand: single-file test runs are counted apart", () => {
   assert.equal(c("npx vitest run tests/a.test.ts && npm run lint"), "raw");
 });
 
+test("classifyCommand: a run of a few named tests is targeted; one part of a split suite is not", () => {
+  const c = stats.classifyCommand;
+  for (const t of ["npx vitest run -c vitest.integration.config.ts deceased inpatient-discharge", "npx vitest run --config vitest.integration.config.ts $T", 'npx vitest run -t "refuses"', "pytest -q -k slow"]) assert.equal(c(t), "targeted", t);
+  for (const r of ["npx vitest run --config vitest.integration.config.ts --shard=1/3", "npx vitest run -c ./vitest.integration.config.ts", "npx vitest run --reporter dot", "npx vitest", "python -m pytest -q", "pytest ."]) assert.equal(c(r), "raw", r);
+});
+
+test("adoption says how many raw runs were one part of a split suite", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "ql-proj-"));
+  const line = (command) => JSON.stringify({ timestamp: new Date().toISOString(), message: { content: [{ type: "tool_use", name: "Bash", input: { command } }] } });
+  writeFileSync(path.join(dir, "s.jsonl"), [line("npx vitest run --shard=1/2"), line("npx vitest run --shard 2/2"), line("npm run lint")].join("\n"));
+  const a = stats.adoption(Date.now() - 86400000, dir);
+  assert.deepEqual(a, { quietloop: 0, raw: 3, targeted: 0, sharded: 2, transcripts: 1 });
+  assert.match(stats.buildReport(7, { adoption: a }), /3 raw \(0%\), of which 2 ran one part of a split suite; 0 single-file/);
+});
+
 test("report shows single-file runs apart from the adoption percentage", () => {
   const r = stats.buildReport(7, { adoption: { quietloop: 8, raw: 2, targeted: 5, transcripts: 1 } });
   assert.match(r, /8 check commands through quietloop, 2 raw \(80%\); 5 single-file test runs not counted/);

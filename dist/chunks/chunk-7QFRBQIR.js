@@ -2,8 +2,13 @@
 import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
-  coveringJobs
-} from "./chunk-2KC77SLM.js";
+  maybeCheck,
+  stdinText
+} from "./chunk-BIEY6FIS.js";
+import {
+  coveringJobs,
+  leadingCd
+} from "./chunk-NKAXDMY6.js";
 import {
   check,
   formatFinding,
@@ -13,13 +18,17 @@ import {
   repoRoot,
   saveState,
   snapshot
-} from "./chunk-KOPVYBEW.js";
+} from "./chunk-JYG3QTWM.js";
 import {
   guardSettings
-} from "./chunk-7WDTFZK7.js";
+} from "./chunk-JMNSHTC5.js";
 import {
   binPath
 } from "./chunk-UWR2MYCX.js";
+import {
+  placeIn,
+  rememberRepo
+} from "./chunk-XUTBVVFH.js";
 import {
   configExists,
   guardConfigAt,
@@ -36,7 +45,7 @@ var MAX_ROUNDS = 3;
 var MARK = 'quietloop.mjs" hook';
 function readStdin() {
   try {
-    return JSON.parse(readFileSync(0, "utf8") || "{}");
+    return JSON.parse(stdinText() || "{}");
   } catch {
     return {};
   }
@@ -82,6 +91,7 @@ function turnStart(input = readStdin()) {
     saveState(root, state);
     return;
   }
+  rememberRepo(root);
   s.turnTree = snapshot(root).tree;
   s.turnHead = commitOf(root, "HEAD") ?? void 0;
   s.guardKeys = findings(root, startOf(root, s)).map((f) => f.key ?? "");
@@ -163,25 +173,29 @@ ${summary}`
   };
 }
 function preCommand(input = readStdin()) {
-  const command = input.tool_input?.command;
+  if (!maybeCheck(input)) return null;
   const tool = input.tool_name;
-  if (tool !== "Bash" && tool !== "PowerShell" || typeof command !== "string") return null;
-  if (!/\b(p?npm|npx|yarn|bunx?|tsc|vitest|jest|eslint|pytest|ruff|go (test|vet|build)|cargo|dotnet|mvnw?|gradlew?)\b/.test(command)) return null;
-  const root = rootFor(input.cwd);
-  if (!root || !configExists(root)) return null;
+  let command = String(input.tool_input?.command);
+  const cwd = input.cwd || process.cwd();
+  const own = rootFor(cwd);
+  const shown = own ? spawnSync("git", ["rev-parse", "--show-prefix"], { cwd, encoding: "utf8" }) : null;
+  const session2 = own && shown?.status === 0 ? { root: own, prefix: shown.stdout.trim(), cwd } : null;
+  const cd = leadingCd(command, tool === "PowerShell");
+  const place = cd ? placeIn(path.resolve(cwd, cd.dir), session2) : session2;
+  if (!place || !configExists(place.root)) return null;
+  const { root, prefix } = place;
+  if (cd) command = cd.rest;
   const off = (h) => h?.enabled === false || h?.redirect === false;
   const committed = guardConfigAt(root, "HEAD");
   if (off(rawGuardConfig(root).hook) && (!committed || off(committed.hook))) return null;
-  const prefix = spawnSync("git", ["rev-parse", "--show-prefix"], { cwd: input.cwd || process.cwd(), encoding: "utf8" });
-  if (prefix.status !== 0) return null;
-  const jobs = coveringJobs(command, loadProject(root), root, prefix.stdout.trim());
+  const jobs = coveringJobs(command, loadProject(root), root, prefix);
   if (!jobs.length) return null;
   const raw = tool === "PowerShell" ? "$env:QUIETLOOP_RAW=1; <command>" : "QUIETLOOP_RAW=1 <command>";
   return {
     hookSpecificOutput: {
       hookEventName: "PreToolUse",
       permissionDecision: "deny",
-      permissionDecisionReason: `quietloop: nothing was run. This repo's checks cover that command, so run \`quietloop run ${jobs.join(" ")}\` instead: it skips what already passed and prints only failures. Run any other part of your command separately. If you need the raw command: ${raw}`
+      permissionDecisionReason: `quietloop: nothing was run. This repo's checks cover that command, so run \`${cd?.text ?? ""}quietloop run ${jobs.join(" ")}\` instead: it skips what already passed and prints only failures. Run any other part of your command separately. If you need the raw command: ${raw}`
     }
   };
 }

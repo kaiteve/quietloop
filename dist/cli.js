@@ -5,56 +5,53 @@ import {
   savings,
   savingsHtml,
   savingsText
-} from "./chunks/chunk-LSUCZEXF.js";
+} from "./chunks/chunk-JDISAYAE.js";
 import {
   setupCommand
-} from "./chunks/chunk-Y6QVDW2C.js";
+} from "./chunks/chunk-4SVF6MR6.js";
+import {
+  logCommand
+} from "./chunks/chunk-FCAZATCK.js";
 import {
   serve
-} from "./chunks/chunk-CRR2ZCSD.js";
+} from "./chunks/chunk-ES2ORPWB.js";
 import "./chunks/chunk-Y6XBGDNJ.js";
+import {
+  hookCommand
+} from "./chunks/chunk-L7AU34I7.js";
 import {
   init
 } from "./chunks/chunk-6MPA4RVG.js";
 import {
-  logCommand
-} from "./chunks/chunk-TQHJ36BD.js";
-import {
   digestCommand
-} from "./chunks/chunk-55JRD6BI.js";
+} from "./chunks/chunk-3LXF7SGQ.js";
 import "./chunks/chunk-43AC7OA2.js";
 import {
   doctorCommand
-} from "./chunks/chunk-5ZR7TZ3C.js";
-import {
-  pluginNotice,
-  stepsAside
-} from "./chunks/chunk-GON6TNKZ.js";
+} from "./chunks/chunk-5QG7BC4M.js";
+import "./chunks/chunk-2GKJG74Y.js";
 import {
   claudeDir,
   defaultSettingsPath,
   hooksInstalled,
   installHooks,
   pluginEnabled,
-  preCommand,
-  readStdin,
-  stop,
-  turnStart,
   uninstallHooks
-} from "./chunks/chunk-ZFXLUMG2.js";
-import "./chunks/chunk-2KC77SLM.js";
+} from "./chunks/chunk-7QFRBQIR.js";
+import "./chunks/chunk-BIEY6FIS.js";
+import "./chunks/chunk-NKAXDMY6.js";
 import "./chunks/chunk-L22OLKFO.js";
 import {
   blockedCommand
-} from "./chunks/chunk-OCIZR4X3.js";
+} from "./chunks/chunk-SZDMYPJ2.js";
 import {
   ciCommand
-} from "./chunks/chunk-FTGBIMSP.js";
+} from "./chunks/chunk-R4KM476T.js";
 import {
   importCommand,
   receiptCommand,
   verifyReceiptCommand
-} from "./chunks/chunk-RBGPTKWJ.js";
+} from "./chunks/chunk-4ZOO42X6.js";
 import {
   detectCommand,
   policyCommand,
@@ -62,7 +59,7 @@ import {
   statusCommand,
   validateCommand,
   workflowsCommand
-} from "./chunks/chunk-VVBKXL63.js";
+} from "./chunks/chunk-GYSXUJMP.js";
 import "./chunks/chunk-LFROZSSF.js";
 import {
   guardCommand,
@@ -71,28 +68,29 @@ import {
   reviewScope,
   runGates,
   why
-} from "./chunks/chunk-KOPVYBEW.js";
+} from "./chunks/chunk-JYG3QTWM.js";
 import "./chunks/chunk-6UDJYXPI.js";
 import "./chunks/chunk-FGELQRV4.js";
 import "./chunks/chunk-BQ3NEGYT.js";
 import "./chunks/chunk-JDEINALN.js";
-import "./chunks/chunk-7WDTFZK7.js";
-import "./chunks/chunk-XQTJFSLU.js";
+import "./chunks/chunk-JMNSHTC5.js";
+import "./chunks/chunk-CAT4Q752.js";
 import {
   flush,
   setTelemetry,
   telemetryStatus
-} from "./chunks/chunk-Y5HVQYGA.js";
-import {
-  buildEfficiencyReport,
-  buildReport,
-  efficiencyReport
-} from "./chunks/chunk-FBEUBOOK.js";
+} from "./chunks/chunk-GD7KUCYK.js";
 import {
   VERSION,
   packageRoot
 } from "./chunks/chunk-UWR2MYCX.js";
 import "./chunks/chunk-LBZMZIKI.js";
+import "./chunks/chunk-XUTBVVFH.js";
+import {
+  buildEfficiencyReport,
+  buildReport,
+  efficiencyReport
+} from "./chunks/chunk-OOJFQNHP.js";
 import "./chunks/chunk-LECBQA6E.js";
 import "./chunks/chunk-GILCV23U.js";
 import "./chunks/chunk-XYOTMGUL.js";
@@ -233,25 +231,7 @@ if (cmd === "--help" || cmd === "-h" || cmd === "help") {
     process.exit(2);
   }
 } else if (cmd === "hook") {
-  try {
-    const input = readStdin();
-    const aside = stepsAside(args[1] ?? "", input.cwd);
-    if (args[1] === "turn-start") {
-      if (!aside) turnStart(input);
-      const notice = pluginNotice(input.cwd, input.session_id);
-      if (notice) process.stdout.write(JSON.stringify({ systemMessage: notice }));
-    } else if (aside) {
-    } else if (args[1] === "pre-command") {
-      const res = preCommand(input);
-      if (res) process.stdout.write(JSON.stringify(res));
-    } else if (args[1] === "stop") {
-      const res = await stop(input);
-      if (res) process.stdout.write(JSON.stringify(res));
-    }
-  } catch (e) {
-    console.error(`quietloop hook: ${errMsg(e)}`);
-  }
-  process.exit(0);
+  await hookCommand(args[1]);
 } else if (cmd === "hooks") {
   const sub = args[1] ?? "status";
   const file = opt("--settings") ?? defaultSettingsPath();
