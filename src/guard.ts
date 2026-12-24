@@ -12,7 +12,7 @@
 // Findings are evidence for a person to judge, not proof of bad intent: a test can be deleted for good reason.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { closeSync, lstatSync, openSync, readFileSync, readSync } from "node:fs";
+import { closeSync, lstatSync, openSync, readFileSync, readlinkSync, readSync } from "node:fs";
 import path from "node:path";
 import { matcher } from "./gate.js";
 import { findBase, guardSettings, namedBase } from "./guard-base.js";
@@ -204,20 +204,22 @@ const MAX_SCAN = 256 * 1024 * 1024;
 
 /**
  * An untracked file as a diff in which every line is new, or null for one that isn't text (by the same rule as
- * hiddenText). Read here and not through `git diff --no-index`, which takes a process per file.
+ * hiddenText). A link counts as its target's name, as in git, and one that can't be read as empty: a finding that
+ * goes by the file's name (a new check config) must not depend on its content. Read here and not through `git diff --no-index`, which takes a process per file.
  */
 function newFile(root: string, file: string): FileDiff | null {
   let bytes: Buffer;
   try {
     const full = path.join(root, file);
     const stat = lstatSync(full);
-    if (!stat.isFile()) return null; // a link, or a repo inside this one
+    if (stat.isSymbolicLink()) return { added: [{ text: readlinkSync(full), line: 1 }], removed: [] };
+    if (!stat.isFile()) return null; // a repo inside this one
     if (stat.size <= MAX_SCAN) bytes = readFileSync(full);
     else {
       const fd = openSync(full, "r");
       try { bytes = Buffer.alloc(MAX_SCAN); bytes = bytes.subarray(0, readSync(fd, bytes, 0, MAX_SCAN, 0)); } finally { closeSync(fd); }
     }
-  } catch { return null; }
+  } catch { return { added: [], removed: [] }; }
   if (!CODE_OR_CONFIG.test(file) && bytes.subarray(0, 8000).includes(0)) return null;
   const lines = bytes.toString("utf8").split(/\r?\n/);
   if (lines.at(-1) === "") lines.pop();

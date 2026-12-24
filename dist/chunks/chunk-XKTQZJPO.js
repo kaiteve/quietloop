@@ -67,7 +67,7 @@ import {
 // src/guard.ts
 import { execFileSync } from "node:child_process";
 import { createHash as createHash2 } from "node:crypto";
-import { closeSync, lstatSync, openSync, readFileSync as readFileSync2, readSync } from "node:fs";
+import { closeSync, lstatSync, openSync, readFileSync as readFileSync2, readlinkSync, readSync } from "node:fs";
 import path2 from "node:path";
 
 // src/gate.ts
@@ -399,7 +399,8 @@ function changesSince(root, from, snap) {
   const names = r.stdout.split("\0").filter(Boolean);
   return { files: names.filter((f) => snap.files.has(f)), gone: names.filter((f) => !snap.files.has(f)) };
 }
-function branchChanges(root, snap, base, start) {
+function branchChanges(root, snap, start) {
+  const base = findBase(root);
   const found = [.../* @__PURE__ */ new Set([base.commit, start ?? base.commit])].map((c) => changesSince(root, c, snap));
   if (found.every((c) => !c)) return { files: [...snap.files.keys()], gone: [], uncommittedOnly: false };
   const all = (k) => [...new Set(found.flatMap((c) => c?.[k] ?? []))];
@@ -614,10 +615,8 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
     if (opts.json) out(JSON.stringify(json2, null, 2));
     return { ok: false, json: json2, snap };
   }
-  let main;
-  const mainBase = () => main ??= findBase(root);
   let branch;
-  const changed = opts.changed ? () => branch ??= branchChanges(root, snap, mainBase(), opts.guardBase) : null;
+  const changed = opts.changed ? () => branch ??= branchChanges(root, snap, opts.guardBase) : null;
   const pad = Math.max(...names.map((n) => n.length));
   const tot = { pass: 0, fail: 0, skip: 0, secsRun: 0, secsSaved: 0, rawChars: 0, rawBytes: 0 };
   const results = [];
@@ -637,7 +636,7 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
   const change = () => {
     if (!found) {
       const given = opts.guardBase && namedBase(root, opts.guardBase);
-      const since2 = given ? { ...given, ref: opts.guardBaseName ?? given.ref } : mainBase();
+      const since2 = given ? { ...given, ref: opts.guardBaseName ?? given.ref } : findBase(root);
       found = { since: since2, settings: guardSettings(root, since2.commit) };
     }
     return found;
@@ -706,7 +705,7 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
         if (!plan.slot.includes("@")) (state.fullPass ??= {})[name] = { tree: snap.tree, setup: plan.setup };
       }
       if (flaky && !job.optional) flakyJobs.push(name);
-      const narrowed = tests && !plan.slot.includes("@") ? compareCounts(root, state, name, tests, plan.command, mainBase().commit, snap.tree) : void 0;
+      const narrowed = tests && !plan.slot.includes("@") ? compareCounts(root, state, name, tests, plan.command, findBase(root).commit, snap.tree) : void 0;
       if (!plan.slot.includes("@")) (state.proof ??= {})[name] = { key: plan.key, at: (/* @__PURE__ */ new Date()).toISOString(), secs, flaky: flaky || void 0, cmd: plan.command, exit: r.code, output: r.output, tests, tool: plan.tool, narrowed };
       delete state.failed[plan.slot];
       delete state.failedIn?.[plan.slot];
@@ -815,7 +814,8 @@ async function runChecks(root, project, opts, steps, names, say, out, shown) {
   try {
     tamper = guard(root, settings);
     const listed = new Set(tamper.map((f) => `${f.id}|${f.file}`));
-    if (since.ref !== "HEAD" && !since.atHead) committed = guard(root, settings, since.commit).filter((f) => !listed.has(`${f.id}|${f.file}`));
+    const same = since.atHead && git(["rev-parse", "HEAD"], { cwd: root }).trim() === since.commit;
+    if (since.ref !== "HEAD" && !same) committed = guard(root, settings, since.commit).filter((f) => !listed.has(`${f.id}|${f.file}`));
   } catch {
   }
   const list2 = (found2) => {
@@ -950,7 +950,7 @@ function reviewScope(root, args) {
   const bi = args.indexOf("--base");
   const base = bi >= 0 ? git(["merge-base", args[bi + 1], "HEAD"], { cwd: root }).trim() : "HEAD";
   const tree = treeHash(root);
-  const files = git(["diff", "--name-only", "-z", base, tree], { cwd: root }).split("\0").filter(Boolean);
+  const files = git(["diff", "--name-only", "--no-renames", "-z", base, tree, "--"], { cwd: root }).split("\0").filter(Boolean);
   const state = loadState(root);
   const reviewKey = `${tree}:${base}`;
   const repo = path.basename(root);
@@ -1190,6 +1190,7 @@ function newFile(root, file) {
   try {
     const full = path2.join(root, file);
     const stat = lstatSync(full);
+    if (stat.isSymbolicLink()) return { added: [{ text: readlinkSync(full), line: 1 }], removed: [] };
     if (!stat.isFile()) return null;
     if (stat.size <= MAX_SCAN) bytes = readFileSync2(full);
     else {
@@ -1202,7 +1203,7 @@ function newFile(root, file) {
       }
     }
   } catch {
-    return null;
+    return { added: [], removed: [] };
   }
   if (!CODE_OR_CONFIG.test(file) && bytes.subarray(0, 8e3).includes(0)) return null;
   const lines = bytes.toString("utf8").split(/\r?\n/);

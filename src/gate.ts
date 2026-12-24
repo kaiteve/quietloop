@@ -374,7 +374,8 @@ function changesSince(root: string, from: string, snap: Snapshot): Changes | nul
 }
 
 /** Everything the branch changed, committed or not, and what changed since `start` (the finish hook's turn start). */
-function branchChanges(root: string, snap: Snapshot, base: GuardBase, start: string | undefined): Changes & { uncommittedOnly: boolean } {
+function branchChanges(root: string, snap: Snapshot, start: string | undefined): Changes & { uncommittedOnly: boolean } {
+  const base = findBase(root);
   const found = [...new Set([base.commit, start ?? base.commit])].map((c) => changesSince(root, c, snap));
   // No commit to compare with yet: every file is new.
   if (found.every((c) => !c)) return { files: [...snap.files.keys()], gone: [], uncommittedOnly: false };
@@ -693,10 +694,8 @@ async function runChecks(
     return { ok: false, json, snap };
   }
 
-  let main: GuardBase | undefined;
-  const mainBase = () => (main ??= findBase(root));
   let branch: ReturnType<typeof branchChanges> | undefined;
-  const changed = opts.changed ? () => (branch ??= branchChanges(root, snap, mainBase(), opts.guardBase)) : null;
+  const changed = opts.changed ? () => (branch ??= branchChanges(root, snap, opts.guardBase)) : null;
   const pad = Math.max(...names.map((n) => n.length));
   const tot = { pass: 0, fail: 0, skip: 0, secsRun: 0, secsSaved: 0, rawChars: 0, rawBytes: 0 };
   const results: GateResult[] = [];
@@ -720,7 +719,7 @@ async function runChecks(
   const change = () => {
     if (!found) {
       const given = opts.guardBase && namedBase(root, opts.guardBase);
-      const since = given ? { ...given, ref: opts.guardBaseName ?? given.ref } : mainBase();
+      const since = given ? { ...given, ref: opts.guardBaseName ?? given.ref } : findBase(root);
       found = { since, settings: guardSettings(root, since.commit) };
     }
     return found;
@@ -796,7 +795,7 @@ async function runChecks(
       }
       if (flaky && !job.optional) flakyJobs.push(name);
       // Evidence for `quietloop receipt`: when this full check last passed on these exact inputs.
-      const narrowed = tests && !plan.slot.includes("@") ? compareCounts(root, state, name, tests, plan.command, mainBase().commit, snap.tree) : undefined;
+      const narrowed = tests && !plan.slot.includes("@") ? compareCounts(root, state, name, tests, plan.command, findBase(root).commit, snap.tree) : undefined;
       if (!plan.slot.includes("@")) (state.proof ??= {})[name] = { key: plan.key, at: new Date().toISOString(), secs, flaky: flaky || undefined, cmd: plan.command, exit: r!.code, output: r!.output, tests, tool: plan.tool, narrowed };
       delete state.failed[plan.slot];
       delete state.failedIn?.[plan.slot];
@@ -896,7 +895,9 @@ async function runChecks(
   try {
     tamper = guard(root, settings);
     const listed = new Set(tamper.map((f) => `${f.id}|${f.file}`));
-    if (since.ref !== "HEAD" && !since.atHead) committed = guard(root, settings, since.commit).filter((f) => !listed.has(`${f.id}|${f.file}`));
+    // At HEAD the second scan would repeat the first, unless a job committed something meanwhile.
+    const same = since.atHead && git(["rev-parse", "HEAD"], { cwd: root }).trim() === since.commit;
+    if (since.ref !== "HEAD" && !same) committed = guard(root, settings, since.commit).filter((f) => !listed.has(`${f.id}|${f.file}`));
   } catch { /* the guard never fails a run by itself */ }
   const list = (found: TamperFinding[]): void => {
     for (const f of found.slice(0, 10)) say(`  ${formatFinding(f)}`);
@@ -1027,7 +1028,8 @@ export function reviewScope(root: string, args: string[]): void {
   const base = bi >= 0 ? git(["merge-base", args[bi + 1], "HEAD"], { cwd: root }).trim() : "HEAD";
   // The snapshot's tree holds the untracked files too, so one diff covers everything.
   const tree = treeHash(root);
-  const files = git(["diff", "--name-only", "-z", base, tree], { cwd: root }).split("\0").filter(Boolean);
+  // Without rename detection: a file moved out of a risky folder is listed under its old name too.
+  const files = git(["diff", "--name-only", "--no-renames", "-z", base, tree, "--"], { cwd: root }).split("\0").filter(Boolean);
   const state = loadState(root);
   const reviewKey = `${tree}:${base}`;
 

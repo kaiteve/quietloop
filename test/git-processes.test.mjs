@@ -2,7 +2,7 @@
 // finds what git's diff found.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { commit, git, ql, using, write } from "./helpers/repo.mjs";
@@ -100,3 +100,32 @@ test("the guard settings of a commit are read with one git process", using({ ".c
   assert.deepEqual(guardConfigAt(dir, "HEAD").guard, { allow: ["ñ:é"] }, "quietloop.yml comes before the older file");
   assert.equal(guardConfigAt(dir, "no-such-commit"), null);
 }));
+
+test("an untracked link named like the check config is still a finding", (t) => using({ "a.js": "1\n" }, (dir) => {
+  try { symlinkSync("elsewhere.yml", path.join(dir, "quietloop.yml"), "file"); } catch (e) {
+    if (e.code === "EPERM") return t.skip("this Windows account may not create links; Linux and macOS run it");
+    throw e;
+  }
+  assert.deepEqual(ids(guard(dir, [{}])), ["gates-config-changed quietloop.yml"]);
+})());
+
+test("review-scope: a file moved out of a risky folder still needs a review", using({
+  "src/auth/login.js": "one\ntwo\nthree\n", ".claude/gates.json": JSON.stringify({ gates: { ok: "node -e 0" }, reviewTriggers: ["src/auth/**"] }),
+}, (dir) => {
+  renameSync(path.join(dir, "src/auth/login.js"), path.join(dir, "login.js"));
+  assert.match(ql(dir, "review-scope").stdout, /REVIEW: NEEDED/);
+}));
+
+test("a test deleted and committed by a job during the run is found, with and without --changed", () => {
+  const GONE = "git rm -q x.test.js && git commit -qm gone";
+  for (const extra of [[], ["--changed"]]) using({
+    "x.test.js": "assert.equal(1, 1);\n", "a.js": "1\n",
+    ".claude/gates.json": JSON.stringify({ gates: { t: { cmd: GONE, changed: `${GONE} && echo {files}` } }, profiles: { quick: ["t"] } }),
+  }, (dir) => {
+    git(dir, "update-ref", "refs/remotes/origin/main", "HEAD"); // the base is HEAD itself when the run starts
+    git(dir, "switch", "-qc", "feat");
+    write(dir, "a.js", "2\n"); // --changed needs something to run on
+    const r = JSON.parse(ql(dir, "quick", "--json", ...extra).stdout);
+    assert.deepEqual(r.tamper.map((f) => f.id), ["test-deleted"], extra.join());
+  })();
+});
