@@ -5,9 +5,9 @@ import {
   doctor,
   doctorCommand,
   hooksCheck
-} from "./chunks/chunk-KUDKFRKQ.js";
-import "./chunks/chunk-TBUAYOOI.js";
-import "./chunks/chunk-HVY5NTHM.js";
+} from "./chunks/chunk-G7AMVW7Y.js";
+import "./chunks/chunk-CYPLNBXM.js";
+import "./chunks/chunk-3JCXOGMU.js";
 import "./chunks/chunk-BIEY6FIS.js";
 import "./chunks/chunk-NKAXDMY6.js";
 import "./chunks/chunk-GUUO5YGI.js";

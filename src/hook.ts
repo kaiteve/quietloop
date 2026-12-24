@@ -167,6 +167,9 @@ const isFolder = (p: string): boolean => { try { return statSync(p).isDirectory(
 /** Returns the JSON that stops a raw check command before it runs, or null to let it run. */
 export function preCommand(input: HookInput = readStdin()): DenyOutput {
   if (!maybeCheck(input)) return null; // cheap: most commands stop here
+  // Windows looks for a program in the current folder first. This runs before the command is allowed, and git below
+  // starts in a folder the command names: a git.exe lying there must not be the one that runs.
+  process.env.NoDefaultCurrentDirectoryInExePath = "1";
   const tool = input.tool_name;
   let command = String(input.tool_input?.command);
   let cwd = input.cwd || process.cwd();
@@ -174,7 +177,8 @@ export function preCommand(input: HookInput = readStdin()): DenyOutput {
   const cd = leadingCd(command, tool === "PowerShell");
   if (cd) {
     cwd = path.resolve(cwd, cd.dir);
-    if (!isFolder(cwd)) return null;
+    // Opening a network folder signs in to that computer, and nobody has allowed this command yet.
+    if (/^[\\/]{2}/.test(cwd) || !isFolder(cwd)) return null;
     command = cd.rest;
   }
   const root = rootFor(cwd);

@@ -176,13 +176,14 @@ var isFolder = (p) => {
 };
 function preCommand(input = readStdin()) {
   if (!maybeCheck(input)) return null;
+  process.env.NoDefaultCurrentDirectoryInExePath = "1";
   const tool = input.tool_name;
   let command = String(input.tool_input?.command);
   let cwd = input.cwd || process.cwd();
   const cd = leadingCd(command, tool === "PowerShell");
   if (cd) {
     cwd = path.resolve(cwd, cd.dir);
-    if (!isFolder(cwd)) return null;
+    if (/^[\\/]{2}/.test(cwd) || !isFolder(cwd)) return null;
     command = cd.rest;
   }
   const root = rootFor(cwd);

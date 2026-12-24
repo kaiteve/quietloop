@@ -7,7 +7,7 @@ import {
   parseHookCommand,
   rootFor,
   usesQuietloop
-} from "./chunk-HVY5NTHM.js";
+} from "./chunk-3JCXOGMU.js";
 import {
   home
 } from "./chunk-OOJFQNHP.js";

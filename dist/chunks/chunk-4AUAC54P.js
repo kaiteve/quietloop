@@ -4,13 +4,13 @@ const require = __qlCreateRequire(import.meta.url);
 import {
   pluginNotice,
   stepsAside
-} from "./chunk-TBUAYOOI.js";
+} from "./chunk-CYPLNBXM.js";
 import {
   preCommand,
   readStdin,
   stop,
   turnStart
-} from "./chunk-HVY5NTHM.js";
+} from "./chunk-3JCXOGMU.js";
 
 // src/hook-main.ts
 async function hookCommand(event) {

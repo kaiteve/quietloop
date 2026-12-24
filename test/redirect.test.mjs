@@ -3,13 +3,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const BIN = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "bin", "quietloop.mjs");
 const ENV = { ...process.env, QUIETLOOP_HOME: mkdtempSync(path.join(tmpdir(), "ql-redirect-home-")) };
+for (const k of Object.keys(ENV)) if (/^NoDefaultCurrentDirectoryInExePath$/i.test(k)) delete ENV[k]; // the hook must not count on it being set
 const git = (cwd, ...a) => spawnSync("git", a, { cwd, encoding: "utf8" });
 
 const YML = (extra = "") => `version: 1
@@ -153,6 +154,21 @@ test("a build is let through when something after it may use what it makes", wit
   for (const c of ["npm run build", "npm run build 2>&1 | tail -8; echo done", "npm run build | grep -i error", "npm run build && npx tsc --noEmit"]) assert.ok(ask(dir, c)?.includes("make"), c);
   for (const c of ["npm run build && npm run start", "npm run build 2>&1 | tail -8 && (timeout 900 npm run start > srv.log &)", "npm run build && node dist/cli.js", "npm run build && docker compose up -d"]) assert.equal(ask(dir, c), null, c);
 }, YML("  make:\n    adapter: npm-script\n    with: { script: build }\n")));
+
+// The hook looks at the folder before anyone has allowed the command, so nothing in that folder may run.
+test("a program named git in the folder is not started", { skip: process.platform !== "win32" && "only Windows looks for programs in the current folder" }, withRepo((dir) => {
+  // A program that is not git: started instead of the real one, the hook would find no repo and let the command through.
+  copyFileSync(path.join(process.env.SystemRoot, "System32", "where.exe"), path.join(dir, "git.exe"));
+  const other = repo(null);
+  try { assert.ok(ask(other, `cd "${dir}" && npm test`)?.includes("quietloop run unit`")); } finally { rmSync(other, { recursive: true, force: true }); }
+  assert.ok(ask(dir, "npm test"));
+}));
+
+test("a folder on another computer is not opened", { skip: process.platform !== "win32" && "network paths are a Windows feature" }, withRepo((dir) => {
+  // This computer's own share of the same folder: it could be opened, so only the rule stops that.
+  const share = `//localhost/${dir[0]}$${dir.slice(2).replaceAll("\\", "/")}`;
+  for (const command of [`cd '${share}' && npm test`, `cd '${share.replaceAll("/", "\\")}' && npm test`, `cd '//?/${dir.replaceAll("\\", "/")}' && npm test`]) assert.equal(ask(dir, command), null, command);
+}));
 
 test("legacy gates.json shell gates are covered too", withRepo((dir) => {
   assert.ok(ask(dir, "npm run lint").includes("quietloop run lint`"));
