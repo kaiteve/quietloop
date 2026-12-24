@@ -21,10 +21,13 @@ import {
 import {
   home
 } from "./chunk-OOJFQNHP.js";
+import {
+  sha256
+} from "./chunk-XML63HOA.js";
 
 // src/plugin.ts
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
 var EVENTS = { "turn-start": "UserPromptSubmit", stop: "Stop", "pre-command": "PreToolUse" };
 var real = (p) => {
@@ -89,12 +92,22 @@ var listIn = (file) => {
     return [];
   }
 };
+var hintMark = (dir) => path.join(home(), "setup-hints", sha256(dir).slice(0, 24));
+function claim(dir) {
+  const file = hintMark(dir);
+  mkdirSync(path.dirname(file), { recursive: true });
+  try {
+    writeFileSync(file, "", { flag: "wx" });
+    return true;
+  } catch (e) {
+    if (e.code === "EEXIST") return false;
+    throw e;
+  }
+}
 function setupHint(cwd) {
   const root = rootFor(cwd);
   if (!root || hasState(root)) return null;
-  const file = path.join(home(), "setup-hints.json");
-  const told = listIn(file);
-  if (told.includes(root)) return null;
+  if (existsSync(hintMark(root))) return null;
   let checks;
   try {
     checks = Object.keys(detectConfig(root)?.gates ?? {});
@@ -104,8 +117,9 @@ function setupHint(cwd) {
   if (!checks.length) return null;
   const common = spawnSync("git", ["rev-parse", "--git-common-dir"], { cwd: root, encoding: "utf8" });
   const repo = common.status === 0 ? real(path.resolve(root, common.stdout.trim())) : root;
-  writeFileSync(file, JSON.stringify([.../* @__PURE__ */ new Set([...told, repo, root])].slice(-2e3)));
-  if (told.includes(repo)) return null;
+  const first = claim(repo);
+  if (repo !== root) claim(root);
+  if (!first) return null;
   return `quietloop: this repo has checks (${checks.join(", ")}), but quietloop is not set up here yet, so it does nothing. Type /quietloop:setup to see what it would change. This is shown once per repo.`;
 }
 function pluginNotice(cwd, sessionId = "default") {

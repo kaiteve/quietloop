@@ -3,7 +3,7 @@ import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
   olderGlobal
-} from "./chunk-ZKF6CMS6.js";
+} from "./chunk-UWFFZIGR.js";
 import {
   defaultSettingsPath,
   installedHookCommands,

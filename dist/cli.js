@@ -8,7 +8,7 @@ import {
 } from "./chunks/chunk-JDISAYAE.js";
 import {
   setupCommand
-} from "./chunks/chunk-YZ33X3DB.js";
+} from "./chunks/chunk-PREYCPH5.js";
 import {
   logCommand
 } from "./chunks/chunk-TRRFC43B.js";
@@ -18,15 +18,15 @@ import {
 import "./chunks/chunk-5PY4QBAW.js";
 import {
   hookCommand
-} from "./chunks/chunk-OT4HEMLP.js";
+} from "./chunks/chunk-JKGVABBB.js";
 import {
   digestCommand
 } from "./chunks/chunk-7NAYVG3V.js";
 import "./chunks/chunk-43AC7OA2.js";
 import {
   doctorCommand
-} from "./chunks/chunk-P6GD37Y7.js";
-import "./chunks/chunk-ZKF6CMS6.js";
+} from "./chunks/chunk-547GQGRG.js";
+import "./chunks/chunk-UWFFZIGR.js";
 import {
   claudeDir,
   defaultSettingsPath,

@@ -4,7 +4,7 @@ const require = __qlCreateRequire(import.meta.url);
 import {
   pluginNotice,
   stepsAside
-} from "./chunk-ZKF6CMS6.js";
+} from "./chunk-UWFFZIGR.js";
 import {
   preCommand,
   readStdin,

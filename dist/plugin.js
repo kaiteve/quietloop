@@ -6,7 +6,7 @@ import {
   pluginNotice,
   runsAsPlugin,
   stepsAside
-} from "./chunks/chunk-ZKF6CMS6.js";
+} from "./chunks/chunk-UWFFZIGR.js";
 import "./chunks/chunk-UBOX432N.js";
 import "./chunks/chunk-BIEY6FIS.js";
 import "./chunks/chunk-OMYKHFXF.js";

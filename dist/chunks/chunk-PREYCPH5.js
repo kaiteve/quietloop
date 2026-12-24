@@ -3,7 +3,7 @@ import { createRequire as __qlCreateRequire } from "node:module";
 const require = __qlCreateRequire(import.meta.url);
 import {
   hooksCheck
-} from "./chunk-P6GD37Y7.js";
+} from "./chunk-547GQGRG.js";
 import {
   defaultSettingsPath,
   installHooks,

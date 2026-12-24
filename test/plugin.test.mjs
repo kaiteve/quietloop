@@ -1,7 +1,7 @@
 // The Claude Code plugin: its files match the npm package and the settings-file hooks, and its hooks step aside for older ones.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -257,6 +257,27 @@ test("a repo with checks and no config gets the setup hint once, and nothing is 
   assert.equal(w.hook("turn-start", "s2").stdout, "", "another session: still once per repo");
   assert.equal(git(), before);
 }));
+
+test("sessions that start at the same moment still get the setup hint once per repo", async () => {
+  const w = world();
+  try {
+    bare(w);
+    const other = path.join(w.dir, "other");
+    cpSync(w.repo, other, { recursive: true });
+    const start = (cwd) => new Promise((done, fail) => {
+      const p = spawn(process.execPath, [BIN, "hook", "turn-start"], { cwd, env: { ...w.env, CLAUDE_PLUGIN_ROOT: ROOT } });
+      let out = "";
+      p.stdout.on("data", (d) => { out += d; });
+      p.on("error", fail).on("close", () => done(out));
+      p.stdin.end(JSON.stringify({ cwd }));
+    });
+    const said = await Promise.all([w.repo, other, w.repo, other, w.repo, other].map(async (cwd) => ({ cwd, out: await start(cwd) })));
+    for (const cwd of [w.repo, other]) {
+      assert.equal(said.filter((s) => s.cwd === cwd && s.out.includes("/quietloop:setup")).length, 1, cwd);
+      assert.equal(await start(cwd), "", "remembered, whatever the other repo wrote");
+    }
+  } finally { rmSync(w.dir, { recursive: true, force: true }); }
+});
 
 test("no setup hint for the message that starts the setup", using((w) => {
   bare(w);
