@@ -23,24 +23,27 @@ import {
   findBase,
   guardSettings,
   namedBase
-} from "./chunk-ZMDWZCCX.js";
+} from "./chunk-JMNSHTC5.js";
 import {
   pinStatus,
   workflowFingerprint
-} from "./chunk-KFGIPHOV.js";
+} from "./chunk-CAT4Q752.js";
 import {
   flushInBackground,
   track
-} from "./chunk-SGM2YPSC.js";
-import {
-  maybeWeeklyReport,
-  record
-} from "./chunk-OOJFQNHP.js";
+} from "./chunk-GD7KUCYK.js";
 import {
   Journal,
   acquireLock,
   markInterrupted
 } from "./chunk-LBZMZIKI.js";
+import {
+  rememberRepo
+} from "./chunk-XUTBVVFH.js";
+import {
+  maybeWeeklyReport,
+  record
+} from "./chunk-OOJFQNHP.js";
 import {
   runGraph
 } from "./chunk-LECBQA6E.js";
@@ -527,6 +530,7 @@ var ESTIMATE_METHOD = "estimate: ceil(bytes / 4); not a model tokenizer, not pro
 var estTokens = (bytes) => Math.ceil(Math.max(0, bytes) / 4);
 async function check(root, opts, out = (l) => console.log(l)) {
   const project = loadProject(root);
+  rememberRepo(root);
   const steps = planSteps(project, opts.targets);
   const inRun = /* @__PURE__ */ new Set();
   const addNeeds = (n) => {

@@ -9,9 +9,9 @@ import {
   setTelemetry,
   telemetryStatus,
   track
-} from "./chunks/chunk-SGM2YPSC.js";
-import "./chunks/chunk-OOJFQNHP.js";
+} from "./chunks/chunk-GD7KUCYK.js";
 import "./chunks/chunk-UWR2MYCX.js";
+import "./chunks/chunk-OOJFQNHP.js";
 import "./chunks/chunk-3JE7TMUH.js";
 export {
   DEFAULT_URL,

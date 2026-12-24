@@ -18,13 +18,17 @@ import {
   repoRoot,
   saveState,
   snapshot
-} from "./chunk-GUUO5YGI.js";
+} from "./chunk-JYG3QTWM.js";
 import {
   guardSettings
-} from "./chunk-ZMDWZCCX.js";
+} from "./chunk-JMNSHTC5.js";
 import {
   binPath
 } from "./chunk-UWR2MYCX.js";
+import {
+  placeIn,
+  rememberRepo
+} from "./chunk-XUTBVVFH.js";
 import {
   configExists,
   guardConfigAt,
@@ -34,7 +38,7 @@ import {
 
 // src/hook.ts
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, statSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 var MAX_ROUNDS = 3;
@@ -87,6 +91,7 @@ function turnStart(input = readStdin()) {
     saveState(root, state);
     return;
   }
+  rememberRepo(root);
   s.turnTree = snapshot(root).tree;
   s.turnHead = commitOf(root, "HEAD") ?? void 0;
   s.guardKeys = findings(root, startOf(root, s)).map((f) => f.key ?? "");
@@ -167,33 +172,23 @@ ${summary}` };
 ${summary}`
   };
 }
-var isFolder = (p) => {
-  try {
-    return statSync(p).isDirectory();
-  } catch {
-    return false;
-  }
-};
 function preCommand(input = readStdin()) {
   if (!maybeCheck(input)) return null;
-  process.env.NoDefaultCurrentDirectoryInExePath = "1";
   const tool = input.tool_name;
   let command = String(input.tool_input?.command);
-  let cwd = input.cwd || process.cwd();
+  const cwd = input.cwd || process.cwd();
+  const own = rootFor(cwd);
+  const shown = own ? spawnSync("git", ["rev-parse", "--show-prefix"], { cwd, encoding: "utf8" }) : null;
+  const session2 = own && shown?.status === 0 ? { root: own, prefix: shown.stdout.trim(), cwd } : null;
   const cd = leadingCd(command, tool === "PowerShell");
-  if (cd) {
-    cwd = path.resolve(cwd, cd.dir);
-    if (/^[\\/]{2}/.test(cwd) || !isFolder(cwd)) return null;
-    command = cd.rest;
-  }
-  const root = rootFor(cwd);
-  if (!root || !configExists(root)) return null;
+  const place = cd ? placeIn(path.resolve(cwd, cd.dir), session2) : session2;
+  if (!place || !configExists(place.root)) return null;
+  const { root, prefix } = place;
+  if (cd) command = cd.rest;
   const off = (h) => h?.enabled === false || h?.redirect === false;
   const committed = guardConfigAt(root, "HEAD");
   if (off(rawGuardConfig(root).hook) && (!committed || off(committed.hook))) return null;
-  const prefix = spawnSync("git", ["rev-parse", "--show-prefix"], { cwd, encoding: "utf8" });
-  if (prefix.status !== 0) return null;
-  const jobs = coveringJobs(command, loadProject(root), root, prefix.stdout.trim());
+  const jobs = coveringJobs(command, loadProject(root), root, prefix);
   if (!jobs.length) return null;
   const raw = tool === "PowerShell" ? "$env:QUIETLOOP_RAW=1; <command>" : "QUIETLOOP_RAW=1 <command>";
   return {

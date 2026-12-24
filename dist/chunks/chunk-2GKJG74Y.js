@@ -7,14 +7,14 @@ import {
   parseHookCommand,
   rootFor,
   usesQuietloop
-} from "./chunk-3JCXOGMU.js";
-import {
-  home
-} from "./chunk-OOJFQNHP.js";
+} from "./chunk-7QFRBQIR.js";
 import {
   VERSION,
   packageRoot
 } from "./chunk-UWR2MYCX.js";
+import {
+  home
+} from "./chunk-OOJFQNHP.js";
 
 // src/plugin.ts
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";

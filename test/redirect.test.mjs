@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,9 +48,12 @@ function repo(config = YML(), file = "quietloop.yml") {
 }
 
 /** Runs the hook as Claude Code does; returns the deny reason, or null when the command is let through. */
-function ask(dir, command, { tool = "Bash", cwd = dir } = {}) {
+/** As when a message is sent in this repo, which quietloop then knows. */
+const use = (dir) => assert.equal(spawnSync(process.execPath, [BIN, "hook", "turn-start"], { cwd: dir, encoding: "utf8", env: ENV, input: JSON.stringify({ session_id: "s1", cwd: dir }) }).status, 0);
+
+function ask(dir, command, { tool = "Bash", cwd = dir } = {}, extra = {}) {
   const r = spawnSync(process.execPath, [BIN, "hook", "pre-command"], {
-    cwd: dir, encoding: "utf8", env: ENV, input: JSON.stringify({ session_id: "s1", cwd, tool_name: tool, tool_input: { command } }),
+    cwd: dir, encoding: "utf8", env: { ...ENV, ...extra }, input: JSON.stringify({ session_id: "s1", cwd, tool_name: tool, tool_input: { command } }),
   });
   assert.equal(r.status, 0, r.stderr);
   if (!r.stdout) return null;
@@ -120,7 +123,10 @@ test("a command that first goes to one folder is judged by that folder and its c
     "cd web && cat > a.txt <<'EOF'\ncd elsewhere\nEOF\nnpm run lint": "quietloop run web-lint`",
   };
   for (const [command, use] of Object.entries(stopped)) assert.ok(ask(dir, command)?.includes(use), `${command}: ${ask(dir, command)}`);
-  // From another repo, or from no repo at all.
+  // From another repo, or from no repo at all: once quietloop has been used there.
+  dir = realpathSync.native(dir);
+  assert.equal(ask(tmpdir(), `cd "${dir}" && npm test`), null);
+  use(dir);
   const other = repo(null);
   try { assert.ok(ask(other, `cd "${dir}" && npx tsc --noEmit`).includes("quietloop run types`")); } finally { rmSync(other, { recursive: true, force: true }); }
   assert.ok(ask(tmpdir(), `cd "${dir}" && npm test`).includes("quietloop run unit`"));
@@ -159,9 +165,20 @@ test("a build is let through when something after it may use what it makes", wit
 test("a program named git in the folder is not started", { skip: process.platform !== "win32" && "only Windows looks for programs in the current folder" }, withRepo((dir) => {
   // A program that is not git: started instead of the real one, the hook would find no repo and let the command through.
   copyFileSync(path.join(process.env.SystemRoot, "System32", "where.exe"), path.join(dir, "git.exe"));
-  const other = repo(null);
-  try { assert.ok(ask(other, `cd "${dir}" && npm test`)?.includes("quietloop run unit`")); } finally { rmSync(other, { recursive: true, force: true }); }
   assert.ok(ask(dir, "npm test"));
+  assert.ok(ask(dir, "npm test", {}, { CLAUDE_PLUGIN_ROOT: path.dirname(path.dirname(BIN)) }));
+  use(dir);
+  assert.ok(existsSync(path.join(dir, ".claude", "state"))); // made only after git answered
+}));
+
+test("a folder reached through a link, or in another repo inside this one, is left alone", withRepo((dir) => {
+  const web = path.join(dir, "web");
+  symlinkSync(web, path.join(dir, "link"), "junction");
+  assert.ok(ask(dir, "cd web && npm run lint"));
+  assert.equal(ask(dir, "cd link && npm run lint"), null);
+  assert.equal(ask(dir, "cd web/../link && npm run lint"), null);
+  writeFileSync(path.join(web, ".git"), "gitdir: //server.invalid/share/x");
+  assert.equal(ask(dir, "cd web && npm run lint"), null);
 }));
 
 test("a folder on another computer is not opened", { skip: process.platform !== "win32" && "network paths are a Windows feature" }, withRepo((dir) => {

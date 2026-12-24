@@ -8,7 +8,7 @@
 //   PreToolUse       → `quietloop hook pre-command`: a raw check command that a job covers is stopped before it
 //                      runs, with the quietloop command to use. QUIETLOOP_RAW=1 in front lets it through.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, statSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { check, hasState, loadState, saveState, snapshot, repoRoot } from "./gate.js";
@@ -16,6 +16,7 @@ import { configExists, guardConfigAt, loadProject, rawGuardConfig } from "./conf
 import { guard, formatFinding } from "./guard.js";
 import { guardSettings } from "./guard-base.js";
 import { coveringJobs, leadingCd } from "./redirect.js";
+import { placeIn, rememberRepo } from "./known-repos.js";
 import { maybeCheck, stdinText } from "./precheck.js";
 import { binPath as packageBin } from "./meta.js";
 import type { HookConfig, SessionState, State } from "./types.js";
@@ -76,6 +77,7 @@ export function turnStart(input: HookInput = readStdin()): void {
     saveState(root, state);
     return;
   }
+  rememberRepo(root);
   s.turnTree = snapshot(root).tree;
   s.turnHead = commitOf(root, "HEAD") ?? undefined;
   s.guardKeys = findings(root, startOf(root, s)).map((f) => f.key ?? ""); // findings that existed before this turn are not the agent's doing
@@ -162,34 +164,27 @@ export async function stop(input: HookInput = readStdin()): Promise<HookOutput> 
   };
 }
 
-const isFolder = (p: string): boolean => { try { return statSync(p).isDirectory(); } catch { return false; } };
 
 /** Returns the JSON that stops a raw check command before it runs, or null to let it run. */
 export function preCommand(input: HookInput = readStdin()): DenyOutput {
   if (!maybeCheck(input)) return null; // cheap: most commands stop here
-  // Windows looks for a program in the current folder first. This runs before the command is allowed, and git below
-  // starts in a folder the command names: a git.exe lying there must not be the one that runs.
-  process.env.NoDefaultCurrentDirectoryInExePath = "1";
   const tool = input.tool_name;
   let command = String(input.tool_input?.command);
-  let cwd = input.cwd || process.cwd();
+  const cwd = input.cwd || process.cwd();
+  const own = rootFor(cwd);
+  const shown = own ? spawnSync("git", ["rev-parse", "--show-prefix"], { cwd, encoding: "utf8" }) : null;
+  const session = own && shown?.status === 0 ? { root: own, prefix: shown.stdout.trim(), cwd } : null;
   // `cd <folder> && npm test` is about that folder, which may be in another repo with its own config.
   const cd = leadingCd(command, tool === "PowerShell");
-  if (cd) {
-    cwd = path.resolve(cwd, cd.dir);
-    // Opening a network folder signs in to that computer, and nobody has allowed this command yet.
-    if (/^[\\/]{2}/.test(cwd) || !isFolder(cwd)) return null;
-    command = cd.rest;
-  }
-  const root = rootFor(cwd);
-  if (!root || !configExists(root)) return null;
+  const place = cd ? placeIn(path.resolve(cwd, cd.dir), session) : session;
+  if (!place || !configExists(place.root)) return null;
+  const { root, prefix } = place;
+  if (cd) command = cd.rest;
   // As with the auto-check, switching it off counts once that is committed.
   const off = (h: HookConfig | undefined): boolean => h?.enabled === false || h?.redirect === false;
   const committed = guardConfigAt(root, "HEAD");
   if (off(rawGuardConfig(root).hook) && (!committed || off(committed.hook))) return null;
-  const prefix = spawnSync("git", ["rev-parse", "--show-prefix"], { cwd, encoding: "utf8" });
-  if (prefix.status !== 0) return null;
-  const jobs = coveringJobs(command, loadProject(root), root, prefix.stdout.trim());
+  const jobs = coveringJobs(command, loadProject(root), root, prefix);
   if (!jobs.length) return null;
   const raw = tool === "PowerShell" ? "$env:QUIETLOOP_RAW=1; <command>" : "QUIETLOOP_RAW=1 <command>";
   return {

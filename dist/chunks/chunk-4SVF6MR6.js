@@ -7,18 +7,18 @@ import {
 } from "./chunk-6MPA4RVG.js";
 import {
   hooksCheck
-} from "./chunk-G7AMVW7Y.js";
+} from "./chunk-5QG7BC4M.js";
 import {
   defaultSettingsPath,
   installHooks,
   pluginEnabled
-} from "./chunk-3JCXOGMU.js";
+} from "./chunk-7QFRBQIR.js";
 import {
   withRules
 } from "./chunk-L22OLKFO.js";
 import {
   check
-} from "./chunk-GUUO5YGI.js";
+} from "./chunk-JYG3QTWM.js";
 import {
   configExists
 } from "./chunk-XYOTMGUL.js";

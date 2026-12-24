@@ -4,19 +4,20 @@ const require = __qlCreateRequire(import.meta.url);
 import {
   pluginNotice,
   stepsAside
-} from "./chunk-CYPLNBXM.js";
+} from "./chunk-2GKJG74Y.js";
 import {
   preCommand,
   readStdin,
   stop,
   turnStart
-} from "./chunk-3JCXOGMU.js";
+} from "./chunk-7QFRBQIR.js";
 
 // src/hook-main.ts
 async function hookCommand(event) {
   const print = (o) => {
     if (o) process.stdout.write(JSON.stringify(o));
   };
+  if (event !== "stop") Object.assign(process.env, { NoDefaultCurrentDirectoryInExePath: "1", GIT_NO_LAZY_FETCH: "1" });
   try {
     const input = readStdin();
     const aside = stepsAside(event ?? "", input.cwd);
